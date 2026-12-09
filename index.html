@@ -11,8 +11,8 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="圖床終端">
-    <link id="appleIcon" rel="apple-touch-icon" href="">
-    <link id="favIcon" rel="icon" type="image/png" href="">
+    <link rel="apple-touch-icon" sizes="180x180" href="./1796846405210-icon.png">
+    <link rel="icon" type="image/png" href="./1796846405210-icon.png">
     <link id="pwaManifest" rel="manifest" href="">
 
     <style>
@@ -29,6 +29,7 @@
             --border-soft: rgba(23, 42, 70, 0.2);
             --danger: #c83e4d;
             --danger-bg: #fff2f4;
+            --warn: #d9822b;
             --success: #1f8a70;
             --shadow-hard: 3px 3px 0 rgba(23, 42, 70, 0.14);
             --shadow-cyan: 4px 4px 0 rgba(142, 211, 227, 0.5);
@@ -191,7 +192,7 @@
             background: var(--ink-muted);
         }
         .sync-pill.synced .sync-dot { background: var(--success); }
-        .sync-pill.pending .sync-dot { background: #d9822b; }
+        .sync-pill.pending .sync-dot { background: var(--warn); }
         .sync-pill.syncing .sync-dot { background: #2b8cbe; animation: pulse 0.9s infinite; }
         .sync-pill.error .sync-dot { background: var(--danger); }
 
@@ -322,6 +323,60 @@
             font-size: 10px;
             color: var(--ink-muted);
             font-weight: 400;
+        }
+
+        /* 1GB 容量監控條 */
+        .storage-strip {
+            padding: 8px 14px 10px;
+            border-top: 1px dashed var(--border-soft);
+            background: rgba(246, 251, 254, 0.8);
+        }
+        .storage-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--ink-soft);
+            margin-bottom: 6px;
+        }
+        .storage-main {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--ink);
+            font-weight: 600;
+        }
+        .storage-tag {
+            background: var(--ink);
+            color: var(--cyan-light);
+            font-size: 10px;
+            padding: 1px 5px;
+            letter-spacing: 0.06em;
+        }
+        .storage-sub {
+            font-size: 10px;
+            color: var(--ink-muted);
+        }
+        .storage-track {
+            height: 5px;
+            background: rgba(23, 42, 70, 0.1);
+            overflow: hidden;
+            position: relative;
+        }
+        .storage-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--ink) 0%, var(--cyan) 100%);
+            transition: width 0.35s ease, background 0.3s ease;
+        }
+        .storage-fill.warn {
+            background: linear-gradient(90deg, #b8651b 0%, var(--warn) 100%);
+        }
+        .storage-fill.danger {
+            background: linear-gradient(90deg, #9a2432 0%, var(--danger) 100%);
         }
 
         /* 上傳進度條 */
@@ -1111,7 +1166,9 @@
             .opt-hint { display: none; }
             .paste-btn-mobile { width: 100%; }
 
-            /* 修正手機工具列：強制分兩行，徹底避免搜尋框被壓縮與按鈕凸出 */
+            .storage-strip { padding: 7px 10px 9px; }
+            .storage-meta { font-size: 10px; }
+
             .toolbar {
                 flex-direction: column;
                 align-items: stretch;
@@ -1245,6 +1302,20 @@
                 </div>
                 <button class="btn-cyan paste-btn-mobile" onclick="pasteFromClipboard()">📋 貼上剪貼簿圖片</button>
             </div>
+            <!-- 1GB 容量顯示條 -->
+            <div class="storage-strip" id="storageStrip">
+                <div class="storage-meta">
+                    <span class="storage-main">
+                        <span class="storage-tag">STORAGE</span>
+                        <span id="storageUsedText">計算中... / 1.00 GB</span>
+                    </span>
+                    <span class="storage-sub" id="storageDetailText">等待讀取倉庫資料</span>
+                </div>
+                <div class="storage-track">
+                    <div class="storage-fill" id="storageFill"></div>
+                </div>
+            </div>
+            <!-- 上傳進度條 -->
             <div class="progress-wrap" id="progressWrap">
                 <div class="progress-meta">
                     <span id="progressLabel">準備上傳...</span>
@@ -1414,11 +1485,16 @@
         // ================= 基礎配置區域（可自行修改） =================
         const GITHUB_USER = 'ynai0000';
         const GITHUB_REPO = 'image-hosting-for-me-';
-        const META_FILENAME = 'gallery-meta.json'; // 雲端同步索引檔
+        const META_FILENAME = 'gallery-meta.json';
+        const ICON_FILENAME = '1796846405210-icon.png';
+        const MAX_STORAGE_BYTES = 1024 * 1024 * 1024; // GitHub Pages 建議容量上限：1 GB
 
         // 自動隱藏的系統／倉庫預設檔案（不區分大小寫）
         const IGNORED_FILES = new Set([
             META_FILENAME.toLowerCase(),
+            ICON_FILENAME.toLowerCase(),
+            'icon.png',
+            'icon.svg',
             'readme.md',
             'license',
             'license.md',
@@ -1427,7 +1503,8 @@
         ]);
 
         const PAGES_BASE_URL = `https://${GITHUB_USER}.github.io/${GITHUB_REPO}`;
-        const API_BASE_URL = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/`;
+        const REPO_API_URL = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}`;
+        const API_BASE_URL = `${REPO_API_URL}/contents/`;
 
         // 支援的檔案類型清單
         const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico'];
@@ -1464,44 +1541,10 @@
         let nameModalCallback = null;
         let editingTagTargets = [];
 
-        // ================= PWA 動態圖示與 Manifest 初始化 =================
+        // ================= PWA Manifest 初始化（直接套用實體圖示） =================
         function initPWA() {
             try {
-                const canvas = document.createElement('canvas');
-                canvas.width = 512;
-                canvas.height = 512;
-                const ctx = canvas.getContext('2d');
-
-                const grad = ctx.createLinearGradient(0, 0, 512, 512);
-                grad.addColorStop(0, '#eef7fb');
-                grad.addColorStop(1, '#cde6f2');
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, 512, 512);
-
-                ctx.fillStyle = 'rgba(23, 42, 70, 0.16)';
-                ctx.fillRect(72, 72, 384, 384);
-
-                ctx.fillStyle = '#172a46';
-                ctx.fillRect(56, 56, 384, 384);
-
-                ctx.fillStyle = '#8ed3e3';
-                ctx.fillRect(56, 56, 20, 384);
-                ctx.strokeStyle = 'rgba(142, 211, 227, 0.55)';
-                ctx.lineWidth = 4;
-                ctx.strokeRect(94, 94, 316, 316);
-
-                ctx.fillStyle = '#8ed3e3';
-                ctx.font = 'bold 42px monospace';
-                ctx.fillText('ARCHIVE //', 120, 210);
-
-                ctx.fillStyle = '#f3fbff';
-                ctx.font = 'bold 92px sans-serif';
-                ctx.fillText('圖床', 120, 330);
-
-                const iconDataUrl = canvas.toDataURL('image/png');
-                document.getElementById('appleIcon').href = iconDataUrl;
-                document.getElementById('favIcon').href = iconDataUrl;
-
+                const iconUrl = new URL(`./${ICON_FILENAME}`, window.location.href).href;
                 const manifestObj = {
                     name: 'ARCHIVE // 雲端資源終端',
                     short_name: '圖床終端',
@@ -1510,7 +1553,7 @@
                     background_color: '#e6f2f8',
                     theme_color: '#eef7fb',
                     icons: [
-                        { src: iconDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                        { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
                     ]
                 };
                 const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
@@ -1567,10 +1610,61 @@
         function getPagesUrl(filename) { return `${PAGES_BASE_URL}/${encodeURIComponent(filename)}`; }
 
         function formatFileSize(bytes) {
-            if (typeof bytes !== 'number' || isNaN(bytes)) return '';
+            if (typeof bytes !== 'number' || isNaN(bytes) || bytes < 0) return '0 B';
             if (bytes < 1024) return `${bytes} B`;
             if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+            if (bytes < 1024 * 1024 * 1024) {
+                const mb = bytes / (1024 * 1024);
+                return `${mb < 10 ? mb.toFixed(2) : mb.toFixed(1)} MB`;
+            }
+            return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+        }
+
+        // ================= 1GB 容量條更新 =================
+        function updateStorageDisplay(rawFiles, repoTotalBytes = null) {
+            const usedEl = document.getElementById('storageUsedText');
+            const detailEl = document.getElementById('storageDetailText');
+            const fillEl = document.getElementById('storageFill');
+
+            // 計算目前倉庫根目錄所有現存檔案的總體積
+            const activeBytes = (rawFiles || []).reduce((sum, f) => {
+                return sum + (f.type === 'file' && typeof f.size === 'number' ? f.size : 0);
+            }, 0);
+
+            const pctRaw = (activeBytes / MAX_STORAGE_BYTES) * 100;
+            const pctDisplay = pctRaw < 1 ? pctRaw.toFixed(2) : pctRaw.toFixed(1);
+            const barWidth = Math.min(100, Math.max(activeBytes > 0 ? 0.6 : 0, pctRaw));
+
+            usedEl.textContent = `${formatFileSize(activeBytes)} / 1.00 GB (${pctDisplay}%)`;
+            fillEl.style.width = `${barWidth}%`;
+
+            // 依用量套用顏色警示（同時參考 Git 含歷史體積）
+            const effectivePct = repoTotalBytes !== null
+                ? Math.max(pctRaw, (repoTotalBytes / MAX_STORAGE_BYTES) * 100)
+                : pctRaw;
+            fillEl.classList.remove('warn', 'danger');
+            if (effectivePct >= 90) fillEl.classList.add('danger');
+            else if (effectivePct >= 70) fillEl.classList.add('warn');
+
+            const repoPart = repoTotalBytes !== null
+                ? ` · 倉庫含歷史 ${formatFileSize(repoTotalBytes)}`
+                : '';
+            detailEl.textContent = `共 ${allFiles.length} 項資源${repoPart}`;
+        }
+
+        async function fetchRepoSizeBytes(token) {
+            try {
+                const res = await fetch(REPO_API_URL, {
+                    headers: { 'Authorization': `token ${token}` },
+                    cache: 'no-store'
+                });
+                if (!res.ok) return null;
+                const data = await res.json();
+                // GitHub API 回傳的 repo.size 單位為 KB
+                return typeof data.size === 'number' ? data.size * 1024 : null;
+            } catch (_) {
+                return null;
+            }
         }
 
         // ================= 上傳偏好 =================
@@ -1758,10 +1852,13 @@
             grid.innerHTML = '<div class="loading-state">正在連線 GitHub 讀取資源與雲端分類...</div>';
 
             try {
-                const res = await fetch(API_BASE_URL, {
-                    headers: { 'Authorization': `token ${token}` },
-                    cache: 'no-store'
-                });
+                const [res, repoTotalBytes] = await Promise.all([
+                    fetch(API_BASE_URL, {
+                        headers: { 'Authorization': `token ${token}` },
+                        cache: 'no-store'
+                    }),
+                    fetchRepoSizeBytes(token)
+                ]);
 
                 let rawFiles = [];
                 if (res.status === 404) {
@@ -1777,6 +1874,9 @@
                     .filter(f => f.type === 'file' && isSupportedFile(f.name))
                     .reverse();
                 fileMap = new Map(allFiles.map(f => [f.name, f]));
+
+                // 更新 1GB 容量監控條
+                updateStorageDisplay(rawFiles, repoTotalBytes);
 
                 const hasMetaFile = rawFiles.some(f => f.name === META_FILENAME);
                 if (hasMetaFile) {
