@@ -1,0 +1,3159 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>ARCHIVE // 圖床終端</title>
+
+    <!-- PWA 設定（iOS / Android 主畫面全螢幕模式） -->
+    <meta name="theme-color" content="#eef7fb">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="圖床終端">
+    <link id="appleIcon" rel="apple-touch-icon" href="">
+    <link id="favIcon" rel="icon" type="image/png" href="">
+    <link id="pwaManifest" rel="manifest" href="">
+
+    <style>
+        :root {
+            --ink: #172a46;
+            --ink-soft: #4e6582;
+            --ink-muted: #7c93ad;
+            --cyan: #8ed3e3;
+            --cyan-light: #d7f1f7;
+            --cyan-tint: rgba(142, 211, 227, 0.22);
+            --paper: rgba(252, 254, 255, 0.9);
+            --paper-solid: #f9fdff;
+            --border: #1b3152;
+            --border-soft: rgba(23, 42, 70, 0.2);
+            --danger: #c83e4d;
+            --danger-bg: #fff2f4;
+            --success: #1f8a70;
+            --shadow-hard: 3px 3px 0 rgba(23, 42, 70, 0.14);
+            --shadow-cyan: 4px 4px 0 rgba(142, 211, 227, 0.5);
+            --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+            --sans: -apple-system, BlinkMacSystemFont, "PingFang TC", "Hiragino Sans GB", "Microsoft JhengHei", "Segoe UI", sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: var(--sans);
+            color: var(--ink);
+            min-height: 100vh;
+            padding-bottom: calc(100px + env(safe-area-inset-bottom));
+            background-color: #e6f2f8;
+            background-image:
+                radial-gradient(circle at 12% 14%, rgba(169, 221, 238, 0.55) 0%, transparent 45%),
+                radial-gradient(circle at 86% 22%, rgba(212, 206, 238, 0.45) 0%, transparent 48%),
+                radial-gradient(circle at 50% 88%, rgba(173, 222, 236, 0.5) 0%, transparent 52%),
+                linear-gradient(160deg, #eef7fb 0%, #e1eef6 48%, #e9edf7 100%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: "ARCHIVE // CLOUD ASSET";
+            position: fixed;
+            bottom: 10%;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: Georgia, "Times New Roman", serif;
+            font-size: clamp(32px, 8vw, 88px);
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            color: rgba(23, 42, 70, 0.045);
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 0;
+            user-select: none;
+        }
+
+        /* 桌面右側磁帶裝飾條 */
+        .tape-ribbon {
+            position: fixed;
+            right: 0;
+            top: 42%;
+            transform: translateY(-50%);
+            background: var(--ink);
+            color: #d8eef6;
+            padding: 14px 7px;
+            writing-mode: vertical-rl;
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: 0.18em;
+            border-left: 2px solid var(--cyan);
+            box-shadow: -3px 3px 10px rgba(23, 42, 70, 0.18);
+            z-index: 60;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tape-ribbon .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--cyan);
+            display: inline-block;
+        }
+
+        /* 頂部終端標題欄 */
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(240, 249, 253, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border-bottom: 1.5px solid var(--border);
+            padding: calc(10px + env(safe-area-inset-top)) 20px 10px;
+        }
+
+        .header-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            min-width: 0;
+        }
+
+        .brand-tag {
+            background: var(--ink);
+            color: #effaff;
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            padding: 4px 8px;
+            border-left: 3px solid var(--cyan);
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .brand-sub {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--ink-muted);
+            display: block;
+            margin-top: 1px;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        /* 同步狀態膠囊 */
+        .sync-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 10px;
+            font-family: var(--mono);
+            font-size: 11px;
+            border: 1px solid var(--border);
+            background: var(--paper-solid);
+            color: var(--ink);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .sync-pill:hover { background: var(--cyan-light); }
+        .sync-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: var(--ink-muted);
+        }
+        .sync-pill.synced .sync-dot { background: var(--success); }
+        .sync-pill.pending .sync-dot { background: #d9822b; }
+        .sync-pill.syncing .sync-dot { background: #2b8cbe; animation: pulse 0.9s infinite; }
+        .sync-pill.error .sync-dot { background: var(--danger); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(0.75); }
+        }
+
+        /* 按鈕規範 */
+        button {
+            font-family: var(--sans);
+            border: 1px solid var(--border);
+            background: var(--paper-solid);
+            color: var(--ink);
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            border-radius: 2px;
+            cursor: pointer;
+            transition: all 0.16s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            white-space: nowrap;
+        }
+        button:hover { background: var(--cyan-light); }
+        button:active { transform: translateY(1px); }
+        button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .btn-navy { background: var(--ink); color: #f3fbff; border-color: var(--ink); }
+        .btn-navy:hover { background: #243f66; }
+        .btn-cyan { background: var(--cyan-light); color: var(--ink); border-color: var(--border); }
+        .btn-cyan:hover { background: var(--cyan); }
+        .btn-danger { background: var(--danger-bg); color: var(--danger); border-color: #df9aa2; }
+        .btn-danger:hover { background: var(--danger); color: white; border-color: var(--danger); }
+        .btn-xs { padding: 4px 7px; font-size: 11px; }
+
+        /* 主容器 */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1180px;
+            margin: 16px auto 0;
+            padding: 0 18px;
+        }
+
+        /* 上傳切片區 */
+        .upload-panel {
+            background: var(--paper);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--ink);
+            box-shadow: var(--shadow-hard);
+            margin-bottom: 14px;
+            position: relative;
+        }
+
+        .upload-panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 14px;
+            border-bottom: 1px dashed var(--border-soft);
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--ink-soft);
+            letter-spacing: 0.08em;
+        }
+
+        .upload-area {
+            padding: 18px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .upload-area:hover, .upload-area.dragover { background: rgba(142, 211, 227, 0.22); }
+        .upload-area h3 { font-size: 14px; font-weight: 700; letter-spacing: 0.05em; color: var(--ink); }
+        .upload-area p { font-size: 12px; color: var(--ink-soft); margin-top: 5px; line-height: 1.5; }
+        #fileInput { display: none; }
+
+        /* 上傳選項列：手動壓縮、轉 WebP、剪貼簿貼圖 */
+        .upload-options {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 9px 14px;
+            border-top: 1px dashed var(--border-soft);
+            background: rgba(235, 246, 252, 0.55);
+            font-size: 12px;
+        }
+
+        .opt-checks {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .opt-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+            font-weight: 600;
+            color: var(--ink);
+            padding: 3px 8px;
+            border: 1px solid var(--border-soft);
+            background: rgba(255, 255, 255, 0.85);
+            transition: all 0.15s;
+        }
+        .opt-toggle:has(input:checked) {
+            background: var(--cyan-light);
+            border-color: var(--ink);
+        }
+        .opt-toggle input {
+            accent-color: var(--ink);
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+        }
+        .opt-hint {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--ink-muted);
+            font-weight: 400;
+        }
+
+        /* 上傳進度條 */
+        .progress-wrap {
+            display: none;
+            padding: 8px 14px 12px;
+            border-top: 1px dashed var(--border-soft);
+        }
+        .progress-meta {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--mono);
+            font-size: 11px;
+            color: var(--ink-soft);
+            margin-bottom: 5px;
+        }
+        .progress-track {
+            height: 6px;
+            background: rgba(23, 42, 70, 0.1);
+            overflow: hidden;
+        }
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--ink), var(--cyan));
+            transition: width 0.25s;
+        }
+
+        /* 工具篩選列 */
+        .toolbar {
+            background: var(--paper);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-hard);
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .toolbar-left {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .diamond { color: var(--cyan); font-size: 12px; margin-right: 2px; }
+
+        .tab-group {
+            display: inline-flex;
+            border: 1px solid var(--border);
+            background: #fff;
+            flex-wrap: nowrap;
+        }
+        .tab-btn {
+            border: none;
+            border-right: 1px solid var(--border-soft);
+            border-radius: 0;
+            padding: 5px 10px;
+            font-size: 12px;
+            background: transparent;
+        }
+        .tab-btn:last-child { border-right: none; }
+        .tab-btn.active { background: var(--ink); color: #fff; }
+
+        .toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            justify-content: flex-end;
+            min-width: 200px;
+        }
+
+        .search-input {
+            border: 1px solid var(--border-soft);
+            background: #fff;
+            padding: 5px 10px;
+            font-size: 12px;
+            color: var(--ink);
+            outline: none;
+            width: 200px;
+            max-width: 100%;
+            border-radius: 2px;
+        }
+        .search-input:focus { border-color: var(--ink); }
+
+        .sort-toggle.active {
+            background: var(--ink);
+            color: var(--cyan-light);
+            border-color: var(--ink);
+        }
+
+        /* 標籤快速篩選列 */
+        .tag-filter-bar {
+            display: none;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 14px;
+            padding: 8px 12px;
+            background: rgba(252, 254, 255, 0.72);
+            border: 1px dashed var(--border-soft);
+        }
+        .tag-filter-bar.show { display: flex; }
+        .tag-filter-label {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--ink-muted);
+            letter-spacing: 0.08em;
+            margin-right: 2px;
+        }
+        .tag-pill {
+            padding: 3px 8px;
+            font-size: 11px;
+            border: 1px solid var(--border-soft);
+            background: #fff;
+            color: var(--ink-soft);
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .tag-pill:hover { border-color: var(--ink); color: var(--ink); background: var(--cyan-light); }
+        .tag-pill.active { background: var(--ink); color: var(--cyan-light); border-color: var(--ink); }
+
+        /* 資料夾內部路徑條 */
+        .nav-path {
+            background: var(--ink);
+            color: #effaff;
+            border: 1px solid var(--ink);
+            border-left: 5px solid var(--cyan);
+            padding: 10px 14px;
+            margin-bottom: 14px;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            box-shadow: var(--shadow-cyan);
+        }
+        .nav-path-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .nav-badge {
+            background: var(--cyan);
+            color: var(--ink);
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            flex-shrink: 0;
+        }
+        .nav-folder-title {
+            font-size: 15px;
+            font-weight: 700;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .nav-path-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .nav-path .btn-ghost-light {
+            background: transparent;
+            color: #e9f7fc;
+            border-color: rgba(215, 241, 247, 0.45);
+        }
+        .nav-path .btn-ghost-light:hover { background: rgba(142, 211, 227, 0.22); }
+
+        /* 排序模式提示條 */
+        .sort-banner {
+            display: none;
+            background: var(--cyan-light);
+            border: 1px dashed var(--border);
+            padding: 8px 12px;
+            margin-bottom: 14px;
+            font-size: 12px;
+            color: var(--ink);
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .sort-banner.show { display: flex; }
+
+        /* 圖庫網格 */
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+            gap: 16px;
+        }
+
+        /* 檔案卡片 & 資料夾卡片 */
+        .card, .folder-card {
+            background: var(--paper);
+            border: 1px solid var(--border);
+            border-radius: 2px;
+            box-shadow: var(--shadow-hard);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+            overflow: hidden;
+        }
+        .card:hover, .folder-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 4px 5px 0 rgba(23, 42, 70, 0.18);
+        }
+        .card.selected {
+            border: 2px solid var(--ink);
+            box-shadow: 4px 4px 0 var(--cyan);
+        }
+
+        .insert-left { box-shadow: -6px 0 0 0 var(--ink) !important; z-index: 10; }
+        .insert-right { box-shadow: 6px 0 0 0 var(--ink) !important; z-index: 10; }
+        .merge-center { border: 2px dashed var(--ink) !important; background: var(--cyan-light) !important; }
+
+        /* 資料夾卡片 (正方形 2x2 預覽) */
+        .folder-card {
+            background: linear-gradient(180deg, rgba(255,255,255,0.92) 0%, rgba(226,244,250,0.88) 100%);
+            aspect-ratio: 1 / 1;
+            padding: 10px;
+            cursor: pointer;
+        }
+        .folder-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            padding-bottom: 7px;
+            margin-bottom: 8px;
+            border-bottom: 1px dashed var(--border-soft);
+        }
+        .folder-header {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+        .folder-header::before { content: "◆ "; color: var(--cyan); font-size: 10px; }
+        .folder-edit-btn {
+            padding: 2px 6px;
+            font-size: 11px;
+            border: 1px solid var(--border-soft);
+            background: rgba(255,255,255,0.85);
+            flex-shrink: 0;
+        }
+
+        .folder-preview {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: 1fr 1fr;
+            gap: 4px;
+            background: rgba(23, 42, 70, 0.06);
+            padding: 4px;
+            border: 1px solid var(--border-soft);
+            min-height: 0;
+        }
+        .folder-preview-cell {
+            background: rgba(255, 255, 255, 0.78);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            font-family: var(--mono);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--ink-soft);
+        }
+        .folder-preview-cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+        .folder-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--ink-soft);
+            margin-top: 7px;
+            letter-spacing: 0.05em;
+        }
+
+        /* 檔案卡片媒體預覽區 */
+        .card-media {
+            height: 165px;
+            background: rgba(23, 42, 70, 0.05);
+            border-bottom: 1px solid var(--border-soft);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            position: relative;
+        }
+        .card-media.is-clickable { cursor: zoom-in; }
+        .card-media img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+
+        /* 音頻、字體、文件卡片預覽盒 */
+        .audio-box, .font-box, .doc-box {
+            width: 100%;
+            height: 100%;
+            padding: 28px 10px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-align: center;
+        }
+        .audio-box {
+            background: linear-gradient(135deg, rgba(23,42,70,0.92), rgba(38,67,104,0.88));
+            color: #eef9fc;
+        }
+        .audio-box audio { width: 96%; height: 36px; }
+
+        .font-box {
+            background: linear-gradient(150deg, #f7fcff 0%, #e1f1f8 100%);
+            color: var(--ink);
+        }
+        .font-sample {
+            font-size: 20px;
+            line-height: 1.25;
+            color: var(--ink);
+            max-width: 94%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .font-sub-actions {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .font-sub-actions button {
+            padding: 3px 7px;
+            font-size: 10px;
+        }
+
+        .doc-box {
+            background: linear-gradient(155deg, #fbfdff 0%, #eaf3fa 100%);
+            color: var(--ink);
+        }
+        .doc-icon {
+            font-family: var(--mono);
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: var(--ink);
+            border: 1.5px solid var(--ink);
+            background: #fff;
+            padding: 6px 14px;
+            box-shadow: 3px 3px 0 var(--cyan);
+            text-transform: uppercase;
+        }
+        .doc-hint {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--ink-soft);
+        }
+
+        .media-pill-label {
+            font-family: var(--mono);
+            font-size: 10px;
+            letter-spacing: 0.12em;
+            color: var(--cyan);
+            border: 1px solid rgba(142,211,227,0.45);
+            padding: 2px 7px;
+        }
+
+        .card-check-wrap {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 12;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid var(--border);
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+        }
+        .card-checkbox { width: 15px; height: 15px; accent-color: var(--ink); cursor: pointer; margin: 0; }
+
+        .ext-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: rgba(23, 42, 70, 0.82);
+            color: var(--cyan-light);
+            font-family: var(--mono);
+            font-size: 10px;
+            padding: 2px 5px;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            pointer-events: none;
+        }
+
+        .card-content {
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            flex: 1;
+        }
+
+        .card-title-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+        }
+        .card-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--ink);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+        .card-size {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--ink-muted);
+            flex-shrink: 0;
+        }
+
+        /* 卡片內標籤列 */
+        .card-tags {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+            min-height: 20px;
+        }
+        .card-tag-chip {
+            display: inline-flex;
+            align-items: center;
+            padding: 1px 6px;
+            font-size: 10px;
+            background: var(--cyan-tint);
+            color: var(--ink);
+            border: 1px solid rgba(23, 42, 70, 0.22);
+            cursor: pointer;
+            max-width: 110px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .card-tag-chip:hover { background: var(--cyan); }
+        .card-tag-add {
+            padding: 1px 6px;
+            font-size: 10px;
+            border: 1px dashed var(--border-soft);
+            background: transparent;
+            color: var(--ink-muted);
+        }
+        .card-tag-add:hover { border-color: var(--ink); color: var(--ink); background: var(--cyan-light); }
+
+        .link-group { display: flex; width: 100%; }
+        .link-group input {
+            flex: 1;
+            min-width: 0;
+            padding: 5px 7px;
+            border: 1px solid var(--border-soft);
+            border-right: none;
+            font-family: var(--mono);
+            font-size: 11px;
+            background: #fff;
+            color: var(--ink-soft);
+            outline: none;
+        }
+        .link-group button {
+            border-radius: 0;
+            padding: 5px 9px;
+            background: var(--ink);
+            color: #fff;
+            font-size: 11px;
+            flex-shrink: 0;
+        }
+        .link-group button:hover { background: #26436d; }
+
+        .card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: auto;
+        }
+        .card-actions button {
+            flex: 1;
+            min-width: 44px;
+            padding: 5px 4px;
+            font-size: 11px;
+        }
+
+        /* 排序模式控制條 */
+        .sort-controls {
+            display: none;
+            gap: 4px;
+            padding: 6px 8px;
+            background: var(--ink);
+            border-top: 1px solid var(--ink);
+        }
+        body.sort-mode .sort-controls { display: flex; }
+        body.sort-mode .card-actions,
+        body.sort-mode .link-group,
+        body.sort-mode .card-tags { display: none; }
+        .sort-controls button {
+            flex: 1;
+            background: rgba(255,255,255,0.12);
+            color: #eefaff;
+            border-color: rgba(142,211,227,0.45);
+            padding: 6px 4px;
+            font-size: 11px;
+        }
+        .sort-controls button:hover { background: var(--cyan); color: var(--ink); }
+
+        .folder-sort-controls { display: none; gap: 4px; margin-top: 7px; }
+        body.sort-mode .folder-sort-controls { display: flex; }
+        body.sort-mode .folder-meta { display: none; }
+        .folder-sort-controls button {
+            flex: 1;
+            padding: 5px 2px;
+            font-size: 11px;
+            background: var(--ink);
+            color: #eefaff;
+        }
+
+        /* 底部懸浮批量操作欄 */
+        .bulk-action-bar {
+            position: fixed;
+            bottom: calc(16px + env(safe-area-inset-bottom));
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(23, 42, 70, 0.96);
+            color: #f3fbff;
+            border: 1px solid var(--cyan);
+            padding: 10px 14px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 7px;
+            box-shadow: 0 10px 28px rgba(15, 29, 51, 0.35);
+            z-index: 900;
+            max-width: calc(100vw - 24px);
+            border-radius: 2px;
+        }
+        .bulk-count { font-family: var(--mono); font-size: 12px; color: var(--cyan); margin-right: 2px; }
+        .bulk-btn {
+            background: transparent;
+            color: #effaff;
+            border: 1px solid rgba(215, 241, 247, 0.45);
+            padding: 5px 9px;
+            font-size: 11px;
+        }
+        .bulk-btn:hover { background: rgba(142, 211, 227, 0.22); }
+        .bulk-btn.primary { background: var(--cyan); color: var(--ink); border-color: var(--cyan); }
+        .bulk-btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+        /* 通用彈窗 */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(16, 30, 52, 0.52);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .modal {
+            background: var(--paper-solid);
+            border: 1.5px solid var(--border);
+            box-shadow: 6px 6px 0 rgba(23, 42, 70, 0.22);
+            width: 100%;
+            max-width: 410px;
+            overflow: hidden;
+        }
+        .modal.modal-wide { max-width: 680px; }
+        .modal-head {
+            background: var(--ink);
+            color: #eefaff;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 2px solid var(--cyan);
+            gap: 8px;
+        }
+        .modal-head h3 {
+            font-family: var(--mono);
+            font-size: 13px;
+            letter-spacing: 0.06em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .modal-close { background: transparent; border: none; color: var(--cyan); font-size: 16px; padding: 2px 6px; }
+        .modal-body { padding: 16px; }
+        .modal-desc { font-size: 12px; color: var(--ink-soft); margin-bottom: 10px; line-height: 1.55; }
+        .modal-input {
+            width: 100%;
+            padding: 9px 10px;
+            border: 1px solid var(--border);
+            font-size: 13px;
+            color: var(--ink);
+            background: #fff;
+            outline: none;
+            margin-bottom: 12px;
+        }
+        .modal-input:focus { box-shadow: 0 0 0 2px var(--cyan-light); }
+
+        .folder-list {
+            max-height: 220px;
+            overflow-y: auto;
+            border: 1px solid var(--border-soft);
+            margin-bottom: 14px;
+            background: #fff;
+        }
+        .folder-item {
+            padding: 10px 12px;
+            border-bottom: 1px dashed var(--border-soft);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+        .folder-item:last-child { border-bottom: none; }
+        .folder-item:hover { background: var(--cyan-light); }
+        .folder-item-count { font-family: var(--mono); font-size: 11px; color: var(--ink-muted); }
+
+        /* 文字檔預覽框 */
+        .text-preview-box {
+            background: #fff;
+            border: 1px solid var(--border-soft);
+            padding: 12px;
+            font-family: var(--mono);
+            font-size: 12px;
+            line-height: 1.6;
+            color: var(--ink);
+            max-height: 55vh;
+            overflow: auto;
+            white-space: pre-wrap;
+            word-break: break-word;
+            margin-bottom: 12px;
+        }
+
+        /* 標籤編輯彈窗樣式 */
+        .tag-editor-current {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-height: 30px;
+            padding: 8px;
+            background: #fff;
+            border: 1px solid var(--border-soft);
+            margin-bottom: 10px;
+        }
+        .tag-edit-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 8px;
+            font-size: 12px;
+            background: var(--ink);
+            color: #eefaff;
+        }
+        .tag-edit-chip button {
+            background: transparent;
+            border: none;
+            color: var(--cyan);
+            padding: 0 2px;
+            font-size: 13px;
+            line-height: 1;
+        }
+        .tag-input-row { display: flex; gap: 6px; margin-bottom: 12px; }
+        .tag-input-row .modal-input { margin-bottom: 0; flex: 1; }
+        .tag-pool-title {
+            font-family: var(--mono);
+            font-size: 10px;
+            color: var(--ink-muted);
+            margin-bottom: 6px;
+            letter-spacing: 0.06em;
+        }
+        .tag-pool {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            max-height: 110px;
+            overflow-y: auto;
+            margin-bottom: 14px;
+        }
+
+        .modal-footer { display: flex; gap: 8px; }
+        .modal-footer button { flex: 1; padding: 8px 10px; }
+
+        /* 圖片大圖預覽燈箱 */
+        .lightbox-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(12, 23, 40, 0.88);
+            z-index: 1100;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .lightbox-img {
+            max-width: 94vw;
+            max-height: 76vh;
+            border: 2px solid rgba(215, 241, 247, 0.6);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+            background: #fff;
+        }
+        .lightbox-bar {
+            margin-top: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            color: #eefaff;
+            font-size: 12px;
+        }
+
+        /* Toast 通知 */
+        #toastContainer {
+            position: fixed;
+            top: calc(64px + env(safe-area-inset-top));
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1200;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: min(92vw, 360px);
+            pointer-events: none;
+        }
+        .toast {
+            padding: 9px 14px;
+            background: var(--ink);
+            color: #f4fbff;
+            border: 1px solid var(--cyan);
+            border-left: 4px solid var(--cyan);
+            font-size: 12px;
+            box-shadow: 0 6px 18px rgba(15, 29, 51, 0.25);
+            animation: slideDown 0.25s ease-out forwards;
+            text-align: center;
+        }
+        .toast.success { border-left-color: #4dd0a8; }
+        .toast.error { border-left-color: #ff6b7a; background: #3b1822; border-color: #ff6b7a; }
+        @keyframes slideDown {
+            from { transform: translateY(-12px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .empty-state, .loading-state {
+            grid-column: 1 / -1;
+            background: var(--paper);
+            border: 1px dashed var(--border-soft);
+            padding: 46px 16px;
+            text-align: center;
+            color: var(--ink-soft);
+            font-size: 13px;
+        }
+
+        /* ================= 手機端適配 ================= */
+        @media (max-width: 768px) {
+            .tape-ribbon { display: none; }
+            header { padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+            .brand-sub { display: none; }
+            .brand-tag { font-size: 10px; padding: 3px 6px; }
+            .brand-title { font-size: 13px; }
+            .sync-text { display: none; }
+            .header-actions { gap: 6px; }
+            .header-actions button { padding: 5px 8px; font-size: 11px; }
+
+            .container { padding: 0 10px; margin-top: 12px; }
+            .upload-area { padding: 14px 10px; }
+            .upload-area h3 { font-size: 13px; }
+            .upload-area p { font-size: 11px; }
+            .upload-options { padding: 8px 10px; gap: 8px; }
+            .opt-checks { gap: 6px; width: 100%; }
+            .opt-toggle { flex: 1; justify-content: center; font-size: 11px; padding: 5px 6px; }
+            .opt-hint { display: none; }
+            .paste-btn-mobile { width: 100%; }
+
+            .toolbar { padding: 8px 10px; gap: 8px; }
+            .tab-btn { padding: 5px 7px; font-size: 11px; }
+            .toolbar-right { width: 100%; justify-content: space-between; min-width: 0; }
+            .search-input { flex: 1; width: auto; }
+
+            .gallery-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 10px;
+            }
+            .card-media { height: 128px; }
+            .font-sample { font-size: 16px; }
+            .doc-icon { font-size: 17px; padding: 4px 10px; }
+            .card-content { padding: 8px; gap: 6px; }
+            .card-title { font-size: 11px; }
+            .card-size { font-size: 9px; }
+            .link-group input { font-size: 10px; padding: 4px 5px; }
+            .link-group button { padding: 4px 7px; font-size: 10px; }
+            .card-actions { gap: 4px; }
+            .card-actions button { font-size: 10px; padding: 5px 2px; min-width: 0; }
+
+            .folder-card { padding: 8px; }
+            .folder-header { font-size: 12px; }
+            .folder-edit-btn { font-size: 10px; padding: 2px 5px; }
+
+            .nav-path { padding: 8px 10px; }
+            .nav-folder-title { font-size: 13px; }
+
+            .bulk-action-bar {
+                width: calc(100vw - 20px);
+                padding: 8px 10px;
+                gap: 5px;
+            }
+            .bulk-btn { padding: 5px 7px; font-size: 11px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="tape-ribbon" aria-hidden="true">
+        <span class="dot"></span>
+        <span>TAPE // ARCHIVE</span>
+    </div>
+
+    <header>
+        <div class="header-inner">
+            <div class="brand" onclick="goRoot()">
+                <span class="brand-tag">ARCHIVE //</span>
+                <div>
+                    <div class="brand-title">雲端資源終端</div>
+                    <span class="brand-sub" id="repoLabel"></span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button class="sync-pill" id="syncPill" onclick="manualSync()" title="點擊立即同步分類、標籤與排序到 GitHub">
+                    <span class="sync-dot"></span>
+                    <span class="sync-text" id="syncText">未同步</span>
+                </button>
+                <button onclick="openTokenModal()">KEY</button>
+                <button class="btn-navy" onclick="loadGallery()">刷新</button>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <!-- 資料夾路徑條 -->
+        <div id="navPath" class="nav-path">
+            <div class="nav-path-left">
+                <button class="btn-ghost-light btn-xs" onclick="goRoot()">◀ 返回</button>
+                <span class="nav-badge">FOLDER</span>
+                <span class="nav-folder-title" id="currentFolderName"></span>
+            </div>
+            <div class="nav-path-actions">
+                <button class="btn-ghost-light btn-xs" onclick="openRenameModal(currentFolderId)">改名</button>
+                <button class="btn-danger btn-xs" onclick="disbandCurrentFolder()">解散資料夾</button>
+            </div>
+        </div>
+
+        <!-- 上傳區塊 -->
+        <div class="upload-panel">
+            <div class="upload-panel-head">
+                <span>SIGNAL // FILE UPLINK</span>
+                <span>⌖ 支援 Ctrl+V 貼圖</span>
+            </div>
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                <h3>點擊選擇或拖曳檔案至此上傳</h3>
+                <p>圖片 (jpg/png/gif/webp/svg...) · 音頻 (mp3/wav/flac...) · 文件 (txt/md/doc/docx/pdf/zip...) · 字體 (ttf/otf/woff/woff2)</p>
+                <!-- 不設限制性 accept，方便手機端同時選擇相簿與「檔案」App 中的文件／字體 -->
+                <input type="file" id="fileInput" multiple onchange="handleNativeFiles(this.files)">
+            </div>
+            <div class="upload-options" onclick="event.stopPropagation()">
+                <div class="opt-checks">
+                    <label class="opt-toggle" title="僅對靜態圖片生效：長邊超過 1920px 縮小並壓縮體積（自動跳過 GIF / SVG / 文件 / 字體）">
+                        <input type="checkbox" id="optCompress" onchange="saveUploadPrefs()">
+                        <span>壓縮圖片</span>
+                        <span class="opt-hint">≤1920px</span>
+                    </label>
+                    <label class="opt-toggle" title="僅對靜態圖片生效：轉存為 WebP 以節省空間（自動跳過 GIF / SVG / ICO）">
+                        <input type="checkbox" id="optWebp" onchange="saveUploadPrefs()">
+                        <span>轉為 WebP</span>
+                        <span class="opt-hint">.webp</span>
+                    </label>
+                </div>
+                <button class="btn-cyan paste-btn-mobile" onclick="pasteFromClipboard()">📋 貼上剪貼簿圖片</button>
+            </div>
+            <div class="progress-wrap" id="progressWrap">
+                <div class="progress-meta">
+                    <span id="progressLabel">準備上傳...</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="progress-track">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 篩選與控制工具條 -->
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <span class="diamond">◆</span>
+                <div class="tab-group">
+                    <button class="tab-btn active" data-filter="all" onclick="setFilter('all')">全部</button>
+                    <button class="tab-btn" data-filter="image" onclick="setFilter('image')">圖片</button>
+                    <button class="tab-btn" data-filter="audio" onclick="setFilter('audio')">音頻</button>
+                    <button class="tab-btn" data-filter="doc" onclick="setFilter('doc')">文件</button>
+                    <button class="tab-btn" data-filter="font" onclick="setFilter('font')">字體</button>
+                </div>
+                <button class="btn-cyan btn-xs" onclick="openCreateFolderModal()">＋ 新建資料夾</button>
+            </div>
+            <div class="toolbar-right">
+                <input type="search" class="search-input" id="searchInput" placeholder="搜尋檔名、資料夾或 #標籤..." oninput="render()">
+                <button class="sort-toggle" id="sortToggleBtn" onclick="toggleSortMode()">⇅ 排序</button>
+            </div>
+        </div>
+
+        <!-- 標籤快速篩選列 -->
+        <div class="tag-filter-bar" id="tagFilterBar"></div>
+
+        <!-- 排序模式提示 -->
+        <div class="sort-banner" id="sortBanner">
+            <span><strong>排序模式已開啟：</strong>點擊卡片底部的 ◀ / ▶ / ⤒ 即可自由調整擺放順序（自動同步雲端）。</span>
+            <button class="btn-navy btn-xs" onclick="toggleSortMode()">完成</button>
+        </div>
+
+        <!-- 資源網格 -->
+        <div class="gallery-grid" id="galleryGrid">
+            <div class="loading-state">正在初始化終端...</div>
+        </div>
+    </div>
+
+    <!-- 底部懸浮批量操作欄 -->
+    <div class="bulk-action-bar" id="bulkActionBar">
+        <span class="bulk-count">SEL // <span id="selectedCount">0</span></span>
+        <button class="bulk-btn" onclick="selectAll()">全選</button>
+        <button class="bulk-btn" onclick="clearSelection()">取消</button>
+        <button class="bulk-btn primary" onclick="openBatchAddModal()">移入夾</button>
+        <button class="bulk-btn" onclick="openBatchTagModal()">貼標籤</button>
+        <button class="bulk-btn" id="bulkRemoveBtn" style="display:none;" onclick="batchRemoveFromFolder()">移出夾</button>
+        <button class="bulk-btn danger" onclick="bulkDeleteFiles()">刪除</button>
+    </div>
+
+    <!-- Token 設定彈窗 -->
+    <div class="modal-overlay" id="tokenModal">
+        <div class="modal">
+            <div class="modal-head">
+                <h3>ACCESS // TOKEN 設定</h3>
+                <button class="modal-close" onclick="closeModal('tokenModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-desc">請貼上具 <code>repo</code> 權限的 GitHub Personal Access Token。Token 僅儲存在目前裝置瀏覽器中。</p>
+                <input type="password" class="modal-input" id="tokenInput" placeholder="ghp_xxxxxxxxxxxx 或 github_pat_...">
+                <div class="modal-footer">
+                    <button onclick="closeModal('tokenModal')">取消</button>
+                    <button class="btn-navy" onclick="saveToken()">儲存並連線</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 選擇資料夾彈窗 -->
+    <div class="modal-overlay" id="folderModal">
+        <div class="modal">
+            <div class="modal-head">
+                <h3 id="folderModalTitle">FOLDER // 選擇目標資料夾</h3>
+                <button class="modal-close" onclick="closeModal('folderModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="folder-list" id="modalFolderList"></div>
+                <div class="modal-footer">
+                    <button class="btn-cyan" onclick="openCreateFolderModal(true)">＋ 新建並加入</button>
+                    <button onclick="closeModal('folderModal')">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新建 / 重命名資料夾彈窗 -->
+    <div class="modal-overlay" id="nameModal">
+        <div class="modal">
+            <div class="modal-head">
+                <h3 id="nameModalTitle">FOLDER // 命名資料夾</h3>
+                <button class="modal-close" onclick="closeModal('nameModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-desc" id="nameModalDesc">留空將自動使用目前時間作為名稱。</p>
+                <input type="text" class="modal-input" id="folderNameInput" placeholder="輸入資料夾名稱...">
+                <div class="modal-footer">
+                    <button onclick="closeModal('nameModal')">取消</button>
+                    <button class="btn-navy" onclick="confirmNameModal()">確認</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 標籤編輯彈窗 -->
+    <div class="modal-overlay" id="tagModal">
+        <div class="modal">
+            <div class="modal-head">
+                <h3 id="tagModalTitle">TAG // 管理標籤</h3>
+                <button class="modal-close" onclick="closeModal('tagModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-desc" id="tagModalDesc">標籤會同步至雲端索引，不影響原始外鏈。可用空白或逗號一次新增多個。</p>
+                <div class="tag-editor-current" id="tagEditorCurrent"></div>
+                <div class="tag-input-row">
+                    <input type="text" class="modal-input" id="tagInput" placeholder="輸入標籤名稱後按新增...">
+                    <button class="btn-cyan" onclick="addTagFromInput()">新增</button>
+                </div>
+                <div id="tagPoolWrap" style="display:none;">
+                    <div class="tag-pool-title">EXISTING TAGS // 點擊快速套用</div>
+                    <div class="tag-pool" id="tagPool"></div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn-navy" onclick="closeModal('tagModal')">完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 純文字檔預覽彈窗 -->
+    <div class="modal-overlay" id="textPreviewModal" onclick="if(event.target===this) closeModal('textPreviewModal')">
+        <div class="modal modal-wide">
+            <div class="modal-head">
+                <h3 id="textPreviewTitle">DOC // 預覽</h3>
+                <button class="modal-close" onclick="closeModal('textPreviewModal')">✕</button>
+            </div>
+            <div class="modal-body">
+                <pre class="text-preview-box" id="textPreviewContent">正在讀取內容...</pre>
+                <div class="modal-footer">
+                    <button class="btn-cyan" id="textPreviewCopyBtn">複製全文</button>
+                    <button id="textPreviewOpenBtn">新分頁打開</button>
+                    <button class="btn-navy" onclick="closeModal('textPreviewModal')">關閉</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 圖片大圖預覽燈箱 -->
+    <div class="lightbox-overlay" id="lightbox" onclick="closeLightbox(event)">
+        <img class="lightbox-img" id="lightboxImg" src="" alt="">
+        <div class="lightbox-bar" onclick="event.stopPropagation()">
+            <span id="lightboxName"></span>
+            <button class="btn-cyan btn-xs" id="lightboxCopyBtn">複製外鏈</button>
+            <button class="btn-xs" id="lightboxOpenBtn">新分頁打開</button>
+            <button class="btn-danger btn-xs" onclick="closeLightbox()">關閉</button>
+        </div>
+    </div>
+
+    <div id="toastContainer"></div>
+
+    <script>
+        // ================= 基礎配置區域（可自行修改） =================
+        const GITHUB_USER = 'ynai0000';
+        const GITHUB_REPO = 'image-hosting-for-me-';
+        const META_FILENAME = 'gallery-meta.json'; // 雲端同步索引檔（自動隱藏、不影響外鏈）
+
+        const PAGES_BASE_URL = `https://${GITHUB_USER}.github.io/${GITHUB_REPO}`;
+        const API_BASE_URL = `https://api.github.com/repos/${GITHUB_USER}/${GITHUB_REPO}/contents/`;
+
+        // 支援的檔案類型清單
+        const IMAGE_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'bmp', 'ico'];
+        const AUDIO_EXTS = ['mp3', 'wav', 'm4a', 'ogg', 'flac', 'aac'];
+        const DOC_EXTS   = ['txt', 'md', 'doc', 'docx', 'pdf', 'rtf', 'csv', 'xls', 'xlsx', 'ppt', 'pptx', 'json', 'zip'];
+        const FONT_EXTS  = ['ttf', 'otf', 'woff', 'woff2', 'eot'];
+
+        const TEXT_PREVIEW_EXTS = ['txt', 'md', 'json', 'csv'];
+        const NON_CONVERTIBLE_IMG_EXTS = ['gif', 'svg', 'ico'];
+
+        // ================= 狀態管理 =================
+        let allFiles = [];
+        let fileMap = new Map();
+        let loadedFonts = new Map(); // filename -> fontFamilyName（記錄已載入預覽的字體）
+        let meta = {
+            version: 3,
+            updatedAt: 0,
+            folders: {},
+            rootOrder: [],
+            tags: {}
+        };
+        let metaFileSha = null;
+        let syncTimer = null;
+        let isSyncing = false;
+        let hasUnsyncedChanges = false;
+
+        let currentFolderId = null;
+        let currentFilter = 'all';
+        let activeTagFilter = null;
+        let sortMode = false;
+        let selectedNames = new Set();
+
+        let pendingMoveNames = [];
+        let nameModalCallback = null;
+        let editingTagTargets = [];
+
+        // ================= PWA 動態圖示與 Manifest 初始化 =================
+        function initPWA() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+
+                const grad = ctx.createLinearGradient(0, 0, 512, 512);
+                grad.addColorStop(0, '#eef7fb');
+                grad.addColorStop(1, '#cde6f2');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, 512, 512);
+
+                ctx.fillStyle = 'rgba(23, 42, 70, 0.16)';
+                ctx.fillRect(72, 72, 384, 384);
+
+                ctx.fillStyle = '#172a46';
+                ctx.fillRect(56, 56, 384, 384);
+
+                ctx.fillStyle = '#8ed3e3';
+                ctx.fillRect(56, 56, 20, 384);
+                ctx.strokeStyle = 'rgba(142, 211, 227, 0.55)';
+                ctx.lineWidth = 4;
+                ctx.strokeRect(94, 94, 316, 316);
+
+                ctx.fillStyle = '#8ed3e3';
+                ctx.font = 'bold 42px monospace';
+                ctx.fillText('ARCHIVE //', 120, 210);
+
+                ctx.fillStyle = '#f3fbff';
+                ctx.font = 'bold 92px sans-serif';
+                ctx.fillText('圖床', 120, 330);
+
+                const iconDataUrl = canvas.toDataURL('image/png');
+                document.getElementById('appleIcon').href = iconDataUrl;
+                document.getElementById('favIcon').href = iconDataUrl;
+
+                const manifestObj = {
+                    name: 'ARCHIVE // 雲端資源終端',
+                    short_name: '圖床終端',
+                    start_url: window.location.href.split('#')[0],
+                    display: 'standalone',
+                    background_color: '#e6f2f8',
+                    theme_color: '#eef7fb',
+                    icons: [
+                        { src: iconDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+                    ]
+                };
+                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                document.getElementById('pwaManifest').href = URL.createObjectURL(blob);
+            } catch (_) {}
+        }
+
+        // ================= 啟動初始化 =================
+        document.addEventListener('DOMContentLoaded', () => {
+            initPWA();
+            document.getElementById('repoLabel').textContent = `${GITHUB_USER}/${GITHUB_REPO}`;
+            loadLocalMetaCache();
+            loadUploadPrefs();
+
+            const savedToken = getToken();
+            if (savedToken) {
+                document.getElementById('tokenInput').value = savedToken;
+                loadGallery();
+            } else {
+                document.getElementById('galleryGrid').innerHTML =
+                    '<div class="empty-state">尚未設定 GitHub Token，請點擊右上角 <strong>KEY</strong> 按鈕進行設定。</div>';
+                openTokenModal();
+            }
+
+            setupUploadDropzone();
+            setupGlobalPaste();
+
+            document.getElementById('folderNameInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') confirmNameModal();
+            });
+            document.getElementById('tagInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') addTagFromInput();
+            });
+        });
+
+        // ================= 檔案分類與格式化工具 =================
+        function getExt(name) {
+            const idx = name.lastIndexOf('.');
+            return idx > -1 ? name.slice(idx + 1).toLowerCase() : '';
+        }
+
+        function getFileCategory(name) {
+            if (!name || name === META_FILENAME) return null;
+            const ext = getExt(name);
+            if (IMAGE_EXTS.includes(ext)) return 'image';
+            if (AUDIO_EXTS.includes(ext)) return 'audio';
+            if (FONT_EXTS.includes(ext)) return 'font';
+            if (DOC_EXTS.includes(ext)) return 'doc';
+            return null;
+        }
+
+        function isImage(name) { return getFileCategory(name) === 'image'; }
+        function isSupportedFile(name) { return getFileCategory(name) !== null; }
+        function getPagesUrl(filename) { return `${PAGES_BASE_URL}/${encodeURIComponent(filename)}`; }
+
+        function formatFileSize(bytes) {
+            if (typeof bytes !== 'number' || isNaN(bytes)) return '';
+            if (bytes < 1024) return `${bytes} B`;
+            if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+        }
+
+        // ================= 上傳偏好 =================
+        function loadUploadPrefs() {
+            document.getElementById('optCompress').checked = localStorage.getItem('gh_opt_compress') === '1';
+            document.getElementById('optWebp').checked = localStorage.getItem('gh_opt_webp') === '1';
+        }
+        function saveUploadPrefs() {
+            localStorage.setItem('gh_opt_compress', document.getElementById('optCompress').checked ? '1' : '0');
+            localStorage.setItem('gh_opt_webp', document.getElementById('optWebp').checked ? '1' : '0');
+        }
+
+        // ================= Base64 UTF-8 編解碼 =================
+        function utf8ToBase64(str) {
+            const bytes = new TextEncoder().encode(str);
+            let binary = '';
+            for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+            return btoa(binary);
+        }
+
+        function base64ToUtf8(b64) {
+            const binary = atob(b64.replace(/\s/g, ''));
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+            return new TextDecoder().decode(bytes);
+        }
+
+        // ================= Token 與本地快取 =================
+        function getToken() { return localStorage.getItem('gh_pages_token') || ''; }
+
+        function openTokenModal() {
+            document.getElementById('tokenInput').value = getToken();
+            document.getElementById('tokenModal').style.display = 'flex';
+        }
+
+        function saveToken() {
+            const token = document.getElementById('tokenInput').value.trim();
+            if (!token) return showToast('Token 不能為空', 'error');
+            localStorage.setItem('gh_pages_token', token);
+            closeModal('tokenModal');
+            showToast('Token 已儲存，正在同步資源庫...', 'success');
+            loadGallery();
+        }
+
+        function loadLocalMetaCache() {
+            try {
+                const cached = JSON.parse(localStorage.getItem('gh_gallery_meta_v2'));
+                if (cached && cached.folders) {
+                    meta = {
+                        version: 3,
+                        updatedAt: cached.updatedAt || 0,
+                        folders: cached.folders || {},
+                        rootOrder: cached.rootOrder || [],
+                        tags: cached.tags || {}
+                    };
+                }
+            } catch (_) {}
+        }
+
+        function saveLocalMetaCache() {
+            localStorage.setItem('gh_gallery_meta_v2', JSON.stringify(meta));
+        }
+
+        function tryMigrateLegacyLocalData() {
+            try {
+                const oldFolders = JSON.parse(localStorage.getItem('gh_folders'));
+                const oldOrder = JSON.parse(localStorage.getItem('gh_root_order')) || [];
+                if (!oldFolders || Object.keys(oldFolders).length === 0) return false;
+
+                const shaToName = new Map(allFiles.map(f => [f.sha, f.name]));
+                const migratedFolders = {};
+                for (const fid in oldFolders) {
+                    const names = (oldFolders[fid].files || []).map(sha => shaToName.get(sha)).filter(Boolean);
+                    if (names.length > 0) migratedFolders[fid] = { name: oldFolders[fid].name, files: names };
+                }
+                if (Object.keys(migratedFolders).length === 0) return false;
+
+                meta.folders = migratedFolders;
+                meta.rootOrder = oldOrder.map(id => id.startsWith('f_') ? id : (shaToName.get(id) || null)).filter(Boolean);
+                meta.updatedAt = Date.now();
+                saveLocalMetaCache();
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        // ================= 雲端同步 (gallery-meta.json) =================
+        function setSyncStatus(state, text) {
+            const pill = document.getElementById('syncPill');
+            const label = document.getElementById('syncText');
+            pill.className = `sync-pill ${state}`;
+            label.textContent = text;
+        }
+
+        function scheduleSync() {
+            meta.updatedAt = Date.now();
+            saveLocalMetaCache();
+            hasUnsyncedChanges = true;
+            setSyncStatus('pending', '待同步');
+
+            if (syncTimer) clearTimeout(syncTimer);
+            syncTimer = setTimeout(() => pushMetaToGitHub(), 1500);
+        }
+
+        async function manualSync() {
+            if (!getToken()) return openTokenModal();
+            if (syncTimer) clearTimeout(syncTimer);
+            await pushMetaToGitHub(true);
+        }
+
+        async function fetchCloudMeta(token) {
+            try {
+                const res = await fetch(API_BASE_URL + encodeURIComponent(META_FILENAME), {
+                    headers: { 'Authorization': `token ${token}` },
+                    cache: 'no-store'
+                });
+                if (res.status === 404) { metaFileSha = null; return null; }
+                if (!res.ok) return null;
+                const data = await res.json();
+                metaFileSha = data.sha;
+                return JSON.parse(base64ToUtf8(data.content));
+            } catch (_) {
+                return null;
+            }
+        }
+
+        async function pushMetaToGitHub(isManual = false, retried = false) {
+            const token = getToken();
+            if (!token || isSyncing) return;
+
+            isSyncing = true;
+            setSyncStatus('syncing', '同步中...');
+
+            const payload = {
+                message: 'Sync gallery folders, tags & order',
+                content: utf8ToBase64(JSON.stringify(meta, null, 2))
+            };
+            if (metaFileSha) payload.sha = metaFileSha;
+
+            try {
+                const res = await fetch(API_BASE_URL + encodeURIComponent(META_FILENAME), {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    const data = await res.json();
+                    metaFileSha = data.content.sha;
+                    hasUnsyncedChanges = false;
+                    setSyncStatus('synced', '已同步');
+                    if (isManual) showToast('分類、標籤與排序已同步到雲端', 'success');
+                } else if ((res.status === 409 || res.status === 422) && !retried) {
+                    isSyncing = false;
+                    await fetchCloudMeta(token);
+                    return pushMetaToGitHub(isManual, true);
+                } else {
+                    const err = await res.json().catch(() => ({}));
+                    setSyncStatus('error', '同步失敗');
+                    showToast(`雲端同步失敗: ${err.message || res.status}`, 'error');
+                }
+            } catch (_) {
+                setSyncStatus('error', '網路異常');
+                showToast('網路異常，變更已暫存於本地', 'error');
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        // ================= 載入資源庫 =================
+        async function loadGallery() {
+            const token = getToken();
+            if (!token) return openTokenModal();
+
+            if (hasUnsyncedChanges) {
+                if (syncTimer) clearTimeout(syncTimer);
+                await pushMetaToGitHub(false);
+            }
+
+            const grid = document.getElementById('galleryGrid');
+            grid.innerHTML = '<div class="loading-state">正在連線 GitHub 讀取資源與雲端分類...</div>';
+
+            try {
+                const res = await fetch(API_BASE_URL, {
+                    headers: { 'Authorization': `token ${token}` },
+                    cache: 'no-store'
+                });
+
+                let rawFiles = [];
+                if (res.status === 404) {
+                    rawFiles = [];
+                } else if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.message || `HTTP ${res.status}`);
+                } else {
+                    rawFiles = await res.json();
+                }
+
+                allFiles = rawFiles
+                    .filter(f => f.type === 'file' && f.name !== META_FILENAME && isSupportedFile(f.name))
+                    .reverse();
+                fileMap = new Map(allFiles.map(f => [f.name, f]));
+
+                const hasMetaFile = rawFiles.some(f => f.name === META_FILENAME);
+                if (hasMetaFile) {
+                    const cloudMeta = await fetchCloudMeta(token);
+                    if (cloudMeta && cloudMeta.folders) {
+                        meta = {
+                            version: 3,
+                            updatedAt: cloudMeta.updatedAt || Date.now(),
+                            folders: cloudMeta.folders || {},
+                            rootOrder: cloudMeta.rootOrder || [],
+                            tags: cloudMeta.tags || {}
+                        };
+                        saveLocalMetaCache();
+                        setSyncStatus('synced', '已同步');
+                    }
+                } else {
+                    metaFileSha = null;
+                    const migrated = tryMigrateLegacyLocalData();
+                    if (migrated) {
+                        showToast('已偵測到舊版資料夾，正在自動遷移至雲端同步...', 'info');
+                        scheduleSync();
+                    } else {
+                        setSyncStatus('synced', '雲端就緒');
+                    }
+                }
+
+                cleanStaleReferences();
+                render();
+            } catch (err) {
+                grid.innerHTML = `<div class="empty-state">載入失敗：${escapeHtml(err.message)}<br>請確認 Token 權限（需勾選 repo）或倉庫名稱設定。</div>`;
+                showToast('資源庫載入失敗', 'error');
+            }
+        }
+
+        function cleanStaleReferences() {
+            let changed = false;
+            for (const fid in meta.folders) {
+                const origLen = meta.folders[fid].files.length;
+                meta.folders[fid].files = meta.folders[fid].files.filter(name => fileMap.has(name));
+                if (meta.folders[fid].files.length !== origLen) changed = true;
+            }
+            const validIds = new Set([...Object.keys(meta.folders), ...fileMap.keys()]);
+            const origOrderLen = meta.rootOrder.length;
+            meta.rootOrder = meta.rootOrder.filter(id => validIds.has(id));
+            if (meta.rootOrder.length !== origOrderLen) changed = true;
+
+            if (!meta.tags) meta.tags = {};
+            for (const name in meta.tags) {
+                if (!fileMap.has(name) || !Array.isArray(meta.tags[name]) || meta.tags[name].length === 0) {
+                    delete meta.tags[name];
+                    changed = true;
+                }
+            }
+            if (changed) saveLocalMetaCache();
+        }
+
+        // ================= 標籤統計與篩選列 =================
+        function getAllTagsWithCounts() {
+            const counts = new Map();
+            for (const name in meta.tags) {
+                if (!fileMap.has(name)) continue;
+                (meta.tags[name] || []).forEach(t => counts.set(t, (counts.get(t) || 0) + 1));
+            }
+            return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+        }
+
+        function renderTagFilterBar() {
+            const bar = document.getElementById('tagFilterBar');
+            const tagList = getAllTagsWithCounts();
+            if (tagList.length === 0) {
+                bar.classList.remove('show');
+                activeTagFilter = null;
+                return;
+            }
+            if (activeTagFilter && !tagList.some(([t]) => t === activeTagFilter)) {
+                activeTagFilter = null;
+            }
+
+            bar.classList.add('show');
+            bar.innerHTML = '<span class="tag-filter-label">TAGS //</span>';
+
+            const allPill = document.createElement('button');
+            allPill.className = 'tag-pill' + (activeTagFilter === null ? ' active' : '');
+            allPill.textContent = '全部';
+            allPill.onclick = () => { activeTagFilter = null; render(); };
+            bar.appendChild(allPill);
+
+            tagList.forEach(([tag, count]) => {
+                const pill = document.createElement('button');
+                pill.className = 'tag-pill' + (activeTagFilter === tag ? ' active' : '');
+                pill.textContent = `#${tag} (${count})`;
+                pill.onclick = () => {
+                    activeTagFilter = (activeTagFilter === tag) ? null : tag;
+                    render();
+                };
+                bar.appendChild(pill);
+            });
+        }
+
+        // ================= 篩選、搜尋與渲染 =================
+        function setFilter(type) {
+            currentFilter = type;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === type);
+            });
+            render();
+        }
+
+        function toggleSortMode() {
+            sortMode = !sortMode;
+            document.body.classList.toggle('sort-mode', sortMode);
+            document.getElementById('sortToggleBtn').classList.toggle('active', sortMode);
+            document.getElementById('sortBanner').classList.toggle('show', sortMode);
+            if (sortMode) {
+                clearSelection();
+                activeTagFilter = null;
+                document.getElementById('searchInput').value = '';
+                setFilter('all');
+            } else {
+                render();
+            }
+        }
+
+        function getSortedRootItems() {
+            const folderFilesSet = new Set();
+            for (const fid in meta.folders) {
+                meta.folders[fid].files.forEach(name => folderFilesSet.add(name));
+            }
+
+            const items = [];
+            for (const fid in meta.folders) {
+                items.push({ id: fid, type: 'folder', data: meta.folders[fid] });
+            }
+            allFiles.forEach(file => {
+                if (!folderFilesSet.has(file.name)) {
+                    items.push({ id: file.name, type: 'file', data: file });
+                }
+            });
+
+            items.forEach(item => {
+                if (!meta.rootOrder.includes(item.id)) meta.rootOrder.unshift(item.id);
+            });
+
+            items.sort((a, b) => meta.rootOrder.indexOf(a.id) - meta.rootOrder.indexOf(b.id));
+            return items;
+        }
+
+        function matchesFilterAndSearch(file, keyword) {
+            const cat = getFileCategory(file.name);
+            if (currentFilter !== 'all' && cat !== currentFilter) return false;
+
+            const fileTags = meta.tags[file.name] || [];
+            if (activeTagFilter && !fileTags.includes(activeTagFilter)) return false;
+
+            if (keyword) {
+                const cleanKw = keyword.startsWith('#') ? keyword.slice(1) : keyword;
+                const matchName = file.name.toLowerCase().includes(cleanKw);
+                const matchTag = fileTags.some(t => t.toLowerCase().includes(cleanKw));
+                if (!matchName && !matchTag) return false;
+            }
+            return true;
+        }
+
+        function render() {
+            renderTagFilterBar();
+
+            const grid = document.getElementById('galleryGrid');
+            const navPath = document.getElementById('navPath');
+            const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+            grid.innerHTML = '';
+
+            document.getElementById('bulkRemoveBtn').style.display = currentFolderId ? 'inline-flex' : 'none';
+
+            if (currentFolderId && meta.folders[currentFolderId]) {
+                navPath.style.display = 'flex';
+                document.getElementById('currentFolderName').textContent = meta.folders[currentFolderId].name;
+
+                const filesInFolder = meta.folders[currentFolderId].files
+                    .map(name => fileMap.get(name))
+                    .filter(f => f && matchesFilterAndSearch(f, keyword));
+
+                if (filesInFolder.length === 0) {
+                    grid.innerHTML = '<div class="empty-state">此資料夾目前沒有符合條件的檔案。</div>';
+                    return;
+                }
+
+                filesInFolder.forEach((file, idx) => {
+                    grid.appendChild(createFileCard(file, idx, filesInFolder.length));
+                });
+            } else {
+                navPath.style.display = 'none';
+                currentFolderId = null;
+
+                let rootItems = getSortedRootItems();
+                if (keyword || currentFilter !== 'all' || activeTagFilter) {
+                    rootItems = rootItems.filter(item => {
+                        if (item.type === 'folder') {
+                            const hasMatchingFile = item.data.files.some(name => {
+                                const f = fileMap.get(name);
+                                return f && matchesFilterAndSearch(f, keyword);
+                            });
+                            if (activeTagFilter || currentFilter !== 'all') return hasMatchingFile;
+                            if (!keyword) return true;
+                            return item.data.name.toLowerCase().includes(keyword) || hasMatchingFile;
+                        } else {
+                            return matchesFilterAndSearch(item.data, keyword);
+                        }
+                    });
+                }
+
+                if (rootItems.length === 0) {
+                    grid.innerHTML = '<div class="empty-state">目前沒有符合條件的檔案，點擊上方區塊即可上傳。</div>';
+                    return;
+                }
+
+                rootItems.forEach((item, idx) => {
+                    if (item.type === 'folder') {
+                        grid.appendChild(createFolderCard(item.id, item.data, idx, rootItems.length));
+                    } else {
+                        grid.appendChild(createFileCard(item.data, idx, rootItems.length));
+                    }
+                });
+            }
+
+            updateBulkActionBar();
+        }
+
+        // ================= 建立資料夾卡片 =================
+        function createFolderCard(fid, folderData, index, total) {
+            const card = document.createElement('div');
+            card.className = 'folder-card';
+            setupDesktopDrag(card, fid, 'folder');
+
+            card.addEventListener('click', () => {
+                if (sortMode) return;
+                clearSelection();
+                currentFolderId = fid;
+                render();
+            });
+
+            const top = document.createElement('div');
+            top.className = 'folder-top';
+
+            const title = document.createElement('div');
+            title.className = 'folder-header';
+            title.title = folderData.name;
+            title.textContent = folderData.name;
+
+            const editBtn = document.createElement('button');
+            editBtn.className = 'folder-edit-btn';
+            editBtn.textContent = '改名';
+            editBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openRenameModal(fid);
+            });
+            top.append(title, editBtn);
+
+            const preview = document.createElement('div');
+            preview.className = 'folder-preview';
+            const validFiles = folderData.files.map(n => fileMap.get(n)).filter(Boolean);
+            for (let i = 0; i < 4; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'folder-preview-cell';
+                if (i < validFiles.length) {
+                    const f = validFiles[i];
+                    const cat = getFileCategory(f.name);
+                    if (cat === 'image') {
+                        const img = document.createElement('img');
+                        img.loading = 'lazy';
+                        img.src = getPagesUrl(f.name);
+                        img.onerror = () => {
+                            if (f.download_url && img.src !== f.download_url) img.src = f.download_url;
+                        };
+                        cell.appendChild(img);
+                    } else if (cat === 'audio') {
+                        cell.textContent = '♪';
+                    } else if (cat === 'font') {
+                        cell.textContent = 'Aa';
+                    } else {
+                        cell.textContent = getExt(f.name).toUpperCase().slice(0, 4);
+                    }
+                }
+                preview.appendChild(cell);
+            }
+
+            const metaRow = document.createElement('div');
+            metaRow.className = 'folder-meta';
+            metaRow.innerHTML = `<span>FOLDER</span><span>${validFiles.length} ITEMS</span>`;
+
+            const sortCtrl = document.createElement('div');
+            sortCtrl.className = 'folder-sort-controls';
+            sortCtrl.append(
+                makeSortBtn('◀', index === 0, () => moveItemByStep(fid, -1)),
+                makeSortBtn('⤒ 置頂', index === 0, () => moveItemToTop(fid)),
+                makeSortBtn('▶', index === total - 1, () => moveItemByStep(fid, 1))
+            );
+
+            card.append(top, preview, metaRow, sortCtrl);
+            return card;
+        }
+
+        // ================= 建立檔案卡片 =================
+        function createFileCard(file, index, total) {
+            const cat = getFileCategory(file.name);
+            const ext = getExt(file.name);
+            const fileUrl = getPagesUrl(file.name);
+            const canPreviewText = TEXT_PREVIEW_EXTS.includes(ext);
+
+            const card = document.createElement('div');
+            card.className = 'card' + (selectedNames.has(file.name) ? ' selected' : '');
+            card.dataset.filename = file.name;
+            setupDesktopDrag(card, file.name, 'file');
+
+            const media = document.createElement('div');
+            media.className = 'card-media' + ((cat === 'image' || canPreviewText) ? ' is-clickable' : '');
+
+            const checkWrap = document.createElement('label');
+            checkWrap.className = 'card-check-wrap';
+            checkWrap.addEventListener('click', (e) => e.stopPropagation());
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.className = 'card-checkbox';
+            cb.checked = selectedNames.has(file.name);
+            cb.addEventListener('change', () => {
+                if (cb.checked) selectedNames.add(file.name);
+                else selectedNames.delete(file.name);
+                card.classList.toggle('selected', cb.checked);
+                updateBulkActionBar();
+            });
+            checkWrap.appendChild(cb);
+            media.appendChild(checkWrap);
+
+            const extBadge = document.createElement('span');
+            extBadge.className = 'ext-badge';
+            extBadge.textContent = ext;
+            media.appendChild(extBadge);
+
+            if (cat === 'image') {
+                const img = document.createElement('img');
+                img.loading = 'lazy';
+                img.alt = file.name;
+                img.src = fileUrl;
+                img.onerror = () => {
+                    if (file.download_url && img.src !== file.download_url) img.src = file.download_url;
+                };
+                media.appendChild(img);
+                media.addEventListener('click', () => { if (!sortMode) openLightbox(file); });
+            } else if (cat === 'audio') {
+                const audioBox = document.createElement('div');
+                audioBox.className = 'audio-box';
+                const label = document.createElement('span');
+                label.className = 'media-pill-label';
+                label.textContent = 'VOICE TRACK // AUDIO';
+                const audio = document.createElement('audio');
+                audio.controls = true;
+                audio.preload = 'none';
+                audio.src = fileUrl;
+                audio.onerror = () => {
+                    if (file.download_url && audio.src !== file.download_url) audio.src = file.download_url;
+                };
+                audioBox.append(label, audio);
+                media.appendChild(audioBox);
+            } else if (cat === 'font') {
+                const fontBox = document.createElement('div');
+                fontBox.className = 'font-box';
+
+                const sample = document.createElement('div');
+                sample.className = 'font-sample';
+                sample.textContent = 'Aa 永字八法 0123';
+                if (loadedFonts.has(file.name)) {
+                    sample.style.fontFamily = `"${loadedFonts.get(file.name)}", sans-serif`;
+                }
+
+                const subActs = document.createElement('div');
+                subActs.className = 'font-sub-actions';
+
+                const previewBtn = document.createElement('button');
+                previewBtn.textContent = loadedFonts.has(file.name) ? '✓ 已載入預覽' : '預覽字體';
+                previewBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    previewFont(file, sample, previewBtn);
+                });
+
+                const cssBtn = document.createElement('button');
+                cssBtn.className = 'btn-cyan';
+                cssBtn.textContent = '複製 @font-face';
+                cssBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    copyFontFace(file);
+                });
+
+                subActs.append(previewBtn, cssBtn);
+                fontBox.append(sample, subActs);
+                media.appendChild(fontBox);
+            } else {
+                // 文件類 (txt / md / doc / docx / pdf / zip...)
+                const docBox = document.createElement('div');
+                docBox.className = 'doc-box';
+
+                const icon = document.createElement('div');
+                icon.className = 'doc-icon';
+                icon.textContent = ext.toUpperCase();
+
+                const hint = document.createElement('div');
+                hint.className = 'doc-hint';
+                hint.textContent = canPreviewText ? '點擊預覽文字內容' : '點擊「打開」下載或檢視';
+
+                docBox.append(icon, hint);
+                media.appendChild(docBox);
+                if (canPreviewText) {
+                    media.addEventListener('click', () => { if (!sortMode) openTextPreview(file); });
+                }
+            }
+
+            const content = document.createElement('div');
+            content.className = 'card-content';
+
+            const titleRow = document.createElement('div');
+            titleRow.className = 'card-title-row';
+
+            const title = document.createElement('div');
+            title.className = 'card-title';
+            title.title = file.name;
+            title.textContent = file.name;
+
+            const sizeSpan = document.createElement('span');
+            sizeSpan.className = 'card-size';
+            sizeSpan.textContent = formatFileSize(file.size);
+            titleRow.append(title, sizeSpan);
+
+            // 標籤列
+            const tagRow = document.createElement('div');
+            tagRow.className = 'card-tags';
+            const fileTags = meta.tags[file.name] || [];
+            fileTags.forEach(t => {
+                const chip = document.createElement('span');
+                chip.className = 'card-tag-chip';
+                chip.textContent = `#${t}`;
+                chip.title = `點擊篩選 #${t}`;
+                chip.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    activeTagFilter = (activeTagFilter === t) ? null : t;
+                    render();
+                });
+                tagRow.appendChild(chip);
+            });
+            const addTagBtn = document.createElement('button');
+            addTagBtn.className = 'card-tag-add';
+            addTagBtn.textContent = fileTags.length > 0 ? '＋' : '＋標籤';
+            addTagBtn.title = '編輯此檔案的標籤';
+            addTagBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                openTagModal([file.name]);
+            });
+            tagRow.appendChild(addTagBtn);
+
+            const linkGroup = document.createElement('div');
+            linkGroup.className = 'link-group';
+            const linkInput = document.createElement('input');
+            linkInput.type = 'text';
+            linkInput.readOnly = true;
+            linkInput.value = fileUrl;
+            const copyBtn = document.createElement('button');
+            copyBtn.textContent = '複製';
+            copyBtn.addEventListener('click', () => copyText(fileUrl));
+            linkGroup.append(linkInput, copyBtn);
+
+            const actions = document.createElement('div');
+            actions.className = 'card-actions';
+
+            const openBtn = document.createElement('button');
+            openBtn.textContent = '打開';
+            openBtn.addEventListener('click', () => window.open(fileUrl, '_blank'));
+
+            const addBtn = document.createElement('button');
+            addBtn.className = 'btn-cyan';
+            addBtn.textContent = currentFolderId ? '換夾' : '加入';
+            addBtn.addEventListener('click', () => openAddToFolderModal([file.name]));
+            actions.append(openBtn, addBtn);
+
+            if (currentFolderId) {
+                const removeBtn = document.createElement('button');
+                removeBtn.textContent = '移出';
+                removeBtn.addEventListener('click', () => removeSingleFromCurrentFolder(file.name));
+                actions.appendChild(removeBtn);
+            }
+
+            const delBtn = document.createElement('button');
+            delBtn.className = 'btn-danger';
+            delBtn.textContent = '刪除';
+            delBtn.addEventListener('click', () => deleteSingleFile(file));
+            actions.appendChild(delBtn);
+
+            content.append(titleRow, tagRow, linkGroup, actions);
+
+            const sortCtrl = document.createElement('div');
+            sortCtrl.className = 'sort-controls';
+            sortCtrl.append(
+                makeSortBtn('◀ 前移', index === 0, () => moveItemByStep(file.name, -1)),
+                makeSortBtn('⤒ 置頂', index === 0, () => moveItemToTop(file.name)),
+                makeSortBtn('後移 ▶', index === total - 1, () => moveItemByStep(file.name, 1))
+            );
+
+            card.append(media, content, sortCtrl);
+            return card;
+        }
+
+        function makeSortBtn(text, disabled, onClick) {
+            const btn = document.createElement('button');
+            btn.textContent = text;
+            btn.disabled = disabled;
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                onClick();
+            });
+            return btn;
+        }
+
+        // ================= 字體預覽 & @font-face 複製 =================
+        async function previewFont(file, sampleEl, btnEl) {
+            if (!window.FontFace) {
+                showToast('目前瀏覽器不支援即時載入字體預覽', 'error');
+                return;
+            }
+            if (loadedFonts.has(file.name)) {
+                sampleEl.style.fontFamily = `"${loadedFonts.get(file.name)}", sans-serif`;
+                return;
+            }
+
+            const origText = btnEl.textContent;
+            btnEl.textContent = '載入中...';
+            btnEl.disabled = true;
+
+            const familyName = 'PreviewFont_' + file.sha.slice(0, 8);
+            const urlsToTry = [getPagesUrl(file.name)];
+            if (file.download_url) urlsToTry.push(file.download_url);
+
+            let loaded = false;
+            for (const url of urlsToTry) {
+                try {
+                    const face = new FontFace(familyName, `url("${url}")`);
+                    const loadedFace = await face.load();
+                    document.fonts.add(loadedFace);
+                    loadedFonts.set(file.name, familyName);
+                    sampleEl.style.fontFamily = `"${familyName}", sans-serif`;
+                    btnEl.textContent = '✓ 已載入預覽';
+                    loaded = true;
+                    break;
+                } catch (_) {}
+            }
+
+            btnEl.disabled = false;
+            if (!loaded) {
+                btnEl.textContent = origText;
+                showToast('字體載入失敗（剛上傳請等 1 分鐘後再試）', 'error');
+            }
+        }
+
+        function copyFontFace(file) {
+            const cleanName = file.name
+                .replace(/^\d{10,14}-/, '')
+                .replace(/\.[^.]+$/, '')
+                .replace(/['"\\]/g, '') || 'CustomFont';
+            const css = `@font-face {\n  font-family: '${cleanName}';\n  src: url('${getPagesUrl(file.name)}');\n  font-display: swap;\n}`;
+            copyText(css, '已複製 @font-face 語法');
+        }
+
+        // ================= 文字檔站內預覽 =================
+        async function openTextPreview(file) {
+            const modal = document.getElementById('textPreviewModal');
+            const title = document.getElementById('textPreviewTitle');
+            const contentEl = document.getElementById('textPreviewContent');
+            const url = getPagesUrl(file.name);
+
+            title.textContent = `DOC // ${file.name}`;
+            contentEl.textContent = '正在讀取檔案內容...';
+            document.getElementById('textPreviewOpenBtn').onclick = () => window.open(url, '_blank');
+            modal.style.display = 'flex';
+
+            let text = null;
+            const urlsToTry = [url];
+            if (file.download_url) urlsToTry.push(file.download_url);
+
+            for (const targetUrl of urlsToTry) {
+                try {
+                    const res = await fetch(targetUrl);
+                    if (res.ok) {
+                        text = await res.text();
+                        break;
+                    }
+                } catch (_) {}
+            }
+
+            if (text !== null) {
+                contentEl.textContent = text;
+                document.getElementById('textPreviewCopyBtn').onclick = () => copyText(text, '已複製檔案全文');
+            } else {
+                contentEl.textContent = '讀取失敗（若為剛上傳的檔案，GitHub Pages 可能仍在部署中，請稍候再試）。';
+                document.getElementById('textPreviewCopyBtn').onclick = () => showToast('無可複製內容', 'error');
+            }
+        }
+
+        // ================= 標籤管理功能 =================
+        function openTagModal(filenames) {
+            editingTagTargets = [...filenames];
+            const isBatch = editingTagTargets.length > 1;
+            document.getElementById('tagModalTitle').textContent =
+                isBatch ? `TAG // 批量貼標籤 (${editingTagTargets.length} 項)` : 'TAG // 管理檔案標籤';
+            document.getElementById('tagModalDesc').textContent = isBatch
+                ? '輸入或點選下方既有標籤，將一次套用至所有選中檔案。'
+                : '點選 × 可移除標籤；可用空白或逗號一次新增多個（不影響原始外鏈）。';
+            document.getElementById('tagInput').value = '';
+            renderTagModalContent();
+            document.getElementById('tagModal').style.display = 'flex';
+            setTimeout(() => document.getElementById('tagInput').focus(), 50);
+        }
+
+        function openBatchTagModal() {
+            if (selectedNames.size === 0) return;
+            openTagModal(Array.from(selectedNames));
+        }
+
+        function renderTagModalContent() {
+            const currentWrap = document.getElementById('tagEditorCurrent');
+            currentWrap.innerHTML = '';
+
+            if (editingTagTargets.length === 1) {
+                const name = editingTagTargets[0];
+                const tags = meta.tags[name] || [];
+                if (tags.length === 0) {
+                    currentWrap.innerHTML = '<span style="font-size:11px;color:#7c93ad;">尚未設定標籤</span>';
+                } else {
+                    tags.forEach(t => {
+                        const chip = document.createElement('span');
+                        chip.className = 'tag-edit-chip';
+                        chip.innerHTML = `<span>#${escapeHtml(t)}</span>`;
+                        const xBtn = document.createElement('button');
+                        xBtn.textContent = '×';
+                        xBtn.onclick = () => removeTagFromTargets(t);
+                        chip.appendChild(xBtn);
+                        currentWrap.appendChild(chip);
+                    });
+                }
+            } else {
+                currentWrap.innerHTML = `<span style="font-size:11px;color:#4e6582;">已選取 ${editingTagTargets.length} 個檔案，下方新增的標籤會附加到全部選中項目。</span>`;
+            }
+
+            const allTags = getAllTagsWithCounts();
+            const poolWrap = document.getElementById('tagPoolWrap');
+            const pool = document.getElementById('tagPool');
+            if (allTags.length === 0) {
+                poolWrap.style.display = 'none';
+            } else {
+                poolWrap.style.display = 'block';
+                pool.innerHTML = '';
+                const singleSet = editingTagTargets.length === 1 ? new Set(meta.tags[editingTagTargets[0]] || []) : new Set();
+
+                allTags.forEach(([t]) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'tag-pill' + (singleSet.has(t) ? ' active' : '');
+                    btn.textContent = `#${t}`;
+                    btn.onclick = () => {
+                        if (editingTagTargets.length === 1 && singleSet.has(t)) removeTagFromTargets(t);
+                        else addTagsToTargets([t]);
+                    };
+                    pool.appendChild(btn);
+                });
+            }
+        }
+
+        function addTagFromInput() {
+            const input = document.getElementById('tagInput');
+            const raw = input.value.trim();
+            if (!raw) return;
+            const parsed = raw.split(/[\s,，、#]+/).map(s => s.trim()).filter(Boolean);
+            if (parsed.length === 0) return;
+            input.value = '';
+            addTagsToTargets(parsed);
+        }
+
+        function addTagsToTargets(tagsToAdd) {
+            let changed = false;
+            editingTagTargets.forEach(name => {
+                if (!meta.tags[name]) meta.tags[name] = [];
+                tagsToAdd.forEach(t => {
+                    if (!meta.tags[name].includes(t)) {
+                        meta.tags[name].push(t);
+                        changed = true;
+                    }
+                });
+            });
+            if (changed) {
+                scheduleSync();
+                render();
+                renderTagModalContent();
+                if (editingTagTargets.length > 1) {
+                    showToast(`已為 ${editingTagTargets.length} 個檔案貼上標籤`, 'success');
+                }
+            }
+        }
+
+        function removeTagFromTargets(tag) {
+            let changed = false;
+            editingTagTargets.forEach(name => {
+                if (!meta.tags[name]) return;
+                const next = meta.tags[name].filter(t => t !== tag);
+                if (next.length !== meta.tags[name].length) {
+                    changed = true;
+                    if (next.length === 0) delete meta.tags[name];
+                    else meta.tags[name] = next;
+                }
+            });
+            if (changed) {
+                scheduleSync();
+                render();
+                renderTagModalContent();
+            }
+        }
+
+        // ================= 排序邏輯（按鈕 + 桌面拖曳） =================
+        function moveItemByStep(id, delta) {
+            const list = currentFolderId ? meta.folders[currentFolderId].files : getSortedRootItems().map(i => i.id);
+            const idx = list.indexOf(id);
+            const targetIdx = idx + delta;
+            if (idx < 0 || targetIdx < 0 || targetIdx >= list.length) return;
+
+            if (currentFolderId) {
+                const arr = meta.folders[currentFolderId].files;
+                [arr[idx], arr[targetIdx]] = [arr[targetIdx], arr[idx]];
+            } else {
+                const swapId = list[targetIdx];
+                const a = meta.rootOrder.indexOf(id);
+                const b = meta.rootOrder.indexOf(swapId);
+                if (a > -1 && b > -1) [meta.rootOrder[a], meta.rootOrder[b]] = [meta.rootOrder[b], meta.rootOrder[a]];
+            }
+            scheduleSync();
+            render();
+        }
+
+        function moveItemToTop(id) {
+            if (currentFolderId) {
+                const arr = meta.folders[currentFolderId].files.filter(x => x !== id);
+                arr.unshift(id);
+                meta.folders[currentFolderId].files = arr;
+            } else {
+                meta.rootOrder = [id, ...meta.rootOrder.filter(x => x !== id)];
+            }
+            scheduleSync();
+            render();
+        }
+
+        function setupDesktopDrag(el, id, type) {
+            el.draggable = true;
+            el.addEventListener('dragstart', (e) => {
+                if (sortMode) { e.preventDefault(); return; }
+                e.dataTransfer.setData('application/json', JSON.stringify({ id, type }));
+                e.dataTransfer.effectAllowed = 'move';
+            });
+            el.addEventListener('dragover', (e) => {
+                if (!e.dataTransfer.types.includes('application/json')) return;
+                e.preventDefault();
+                const rect = el.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                el.classList.remove('insert-left', 'insert-right', 'merge-center');
+
+                if (currentFolderId) {
+                    el.classList.add(x < rect.width / 2 ? 'insert-left' : 'insert-right');
+                } else {
+                    if (x < rect.width * 0.25) el.classList.add('insert-left');
+                    else if (x > rect.width * 0.75) el.classList.add('insert-right');
+                    else el.classList.add('merge-center');
+                }
+            });
+            el.addEventListener('dragleave', () => el.classList.remove('insert-left', 'insert-right', 'merge-center'));
+            el.addEventListener('drop', (e) => {
+                const raw = e.dataTransfer.getData('application/json');
+                el.classList.remove('insert-left', 'insert-right', 'merge-center');
+                if (!raw) return;
+                e.preventDefault();
+
+                const dragged = JSON.parse(raw);
+                if (dragged.id === id) return;
+
+                const rect = el.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+
+                let action = 'center';
+                if (currentFolderId) action = x < rect.width / 2 ? 'left' : 'right';
+                else if (x < rect.width * 0.25) action = 'left';
+                else if (x > rect.width * 0.75) action = 'right';
+
+                if (action === 'left') reorderByDrag(dragged.id, id, 'before');
+                else if (action === 'right') reorderByDrag(dragged.id, id, 'after');
+                else {
+                    if (dragged.type === 'folder') return showToast('不支援將資料夾放入其他項目中', 'error');
+                    if (type === 'folder') {
+                        moveFilesToFolder([dragged.id], id);
+                    } else {
+                        openNameModal({
+                            title: 'FOLDER // 合併建立資料夾',
+                            desc: '這兩個檔案將合併至同一個資料夾（原本外鏈不變）。',
+                            defaultValue: formatNowTime(),
+                            onConfirm: (folderName) => {
+                                const newFid = 'f_' + Date.now();
+                                removeFilesFromAllFolders([dragged.id, id]);
+                                meta.folders[newFid] = { name: folderName, files: [id, dragged.id] };
+                                meta.rootOrder.unshift(newFid);
+                                scheduleSync();
+                                render();
+                                showToast(`已建立資料夾「${folderName}」`, 'success');
+                            }
+                        });
+                    }
+                }
+            });
+        }
+
+        function reorderByDrag(draggedId, targetId, pos) {
+            if (currentFolderId) {
+                const arr = meta.folders[currentFolderId].files.filter(x => x !== draggedId);
+                let targetIdx = arr.indexOf(targetId);
+                if (pos === 'after') targetIdx++;
+                arr.splice(targetIdx, 0, draggedId);
+                meta.folders[currentFolderId].files = arr;
+            } else {
+                const arr = meta.rootOrder.filter(x => x !== draggedId);
+                if (!arr.includes(targetId)) arr.push(targetId);
+                let targetIdx = arr.indexOf(targetId);
+                if (pos === 'after') targetIdx++;
+                arr.splice(targetIdx, 0, draggedId);
+                meta.rootOrder = arr;
+            }
+            scheduleSync();
+            render();
+        }
+
+        // ================= 資料夾操作 =================
+        function formatNowTime() {
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+
+        function openNameModal({ title, desc, defaultValue, onConfirm }) {
+            document.getElementById('nameModalTitle').textContent = title;
+            document.getElementById('nameModalDesc').textContent = desc;
+            const input = document.getElementById('folderNameInput');
+            input.value = defaultValue || '';
+            nameModalCallback = onConfirm;
+            document.getElementById('nameModal').style.display = 'flex';
+            setTimeout(() => { input.focus(); input.select(); }, 50);
+        }
+
+        function confirmNameModal() {
+            const val = document.getElementById('folderNameInput').value.trim() || formatNowTime();
+            const cb = nameModalCallback;
+            closeModal('nameModal');
+            if (cb) cb(val);
+        }
+
+        function openCreateFolderModal(attachPendingFiles = false) {
+            if (attachPendingFiles) closeModal('folderModal');
+            openNameModal({
+                title: 'FOLDER // 新建資料夾',
+                desc: '輸入資料夾名稱，留空將自動使用目前時間。',
+                defaultValue: formatNowTime(),
+                onConfirm: (name) => {
+                    const newFid = 'f_' + Date.now();
+                    meta.folders[newFid] = { name, files: [] };
+                    meta.rootOrder.unshift(newFid);
+
+                    if (attachPendingFiles && pendingMoveNames.length > 0) {
+                        removeFilesFromAllFolders(pendingMoveNames);
+                        meta.folders[newFid].files.push(...pendingMoveNames);
+                        pendingMoveNames = [];
+                        clearSelection();
+                    }
+                    scheduleSync();
+                    render();
+                    showToast(`已建立資料夾「${name}」`, 'success');
+                }
+            });
+        }
+
+        function openRenameModal(fid) {
+            if (!fid || !meta.folders[fid]) return;
+            openNameModal({
+                title: 'FOLDER // 重新命名',
+                desc: '修改資料夾名稱不會影響任何檔案的外鏈。',
+                defaultValue: meta.folders[fid].name,
+                onConfirm: (newName) => {
+                    meta.folders[fid].name = newName;
+                    scheduleSync();
+                    render();
+                    showToast(`已改名為「${newName}」`, 'success');
+                }
+            });
+        }
+
+        function openAddToFolderModal(filenames) {
+            pendingMoveNames = [...filenames];
+            document.getElementById('folderModalTitle').textContent = `FOLDER // 選擇資料夾 (${filenames.length} 項)`;
+
+            const list = document.getElementById('modalFolderList');
+            list.innerHTML = '';
+
+            const fids = Object.keys(meta.folders);
+            if (fids.length === 0) {
+                list.innerHTML = '<div style="padding:18px;text-align:center;color:#7c93ad;font-size:12px;">尚無資料夾，請點擊下方按鈕新建</div>';
+            } else {
+                fids.forEach(fid => {
+                    const item = document.createElement('div');
+                    item.className = 'folder-item';
+                    item.innerHTML = `<span>◆ ${escapeHtml(meta.folders[fid].name)}</span><span class="folder-item-count">${meta.folders[fid].files.length} 項</span>`;
+                    item.addEventListener('click', () => {
+                        moveFilesToFolder(pendingMoveNames, fid);
+                        closeModal('folderModal');
+                        clearSelection();
+                    });
+                    list.appendChild(item);
+                });
+            }
+            document.getElementById('folderModal').style.display = 'flex';
+        }
+
+        function openBatchAddModal() {
+            if (selectedNames.size === 0) return;
+            openAddToFolderModal(Array.from(selectedNames));
+        }
+
+        function removeFilesFromAllFolders(filenames) {
+            const set = new Set(filenames);
+            for (const fid in meta.folders) {
+                meta.folders[fid].files = meta.folders[fid].files.filter(n => !set.has(n));
+            }
+        }
+
+        function moveFilesToFolder(filenames, targetFid) {
+            if (!meta.folders[targetFid]) return;
+            removeFilesFromAllFolders(filenames);
+            filenames.forEach(name => {
+                if (!meta.folders[targetFid].files.includes(name)) meta.folders[targetFid].files.push(name);
+            });
+            scheduleSync();
+            render();
+            showToast(`已移入「${meta.folders[targetFid].name}」`, 'success');
+        }
+
+        function removeSingleFromCurrentFolder(filename) {
+            if (!currentFolderId || !meta.folders[currentFolderId]) return;
+            meta.folders[currentFolderId].files = meta.folders[currentFolderId].files.filter(n => n !== filename);
+            if (!meta.rootOrder.includes(filename)) meta.rootOrder.unshift(filename);
+            selectedNames.delete(filename);
+            scheduleSync();
+            render();
+            showToast('已將檔案移回主頁', 'success');
+        }
+
+        function batchRemoveFromFolder() {
+            if (!currentFolderId || selectedNames.size === 0) return;
+            const list = Array.from(selectedNames);
+            const set = new Set(list);
+            meta.folders[currentFolderId].files = meta.folders[currentFolderId].files.filter(n => !set.has(n));
+            list.forEach(name => {
+                if (!meta.rootOrder.includes(name)) meta.rootOrder.unshift(name);
+            });
+            clearSelection();
+            scheduleSync();
+            render();
+            showToast(`已將 ${list.length} 個檔案移回主頁`, 'success');
+        }
+
+        function disbandCurrentFolder() {
+            if (!currentFolderId || !meta.folders[currentFolderId]) return;
+            const folder = meta.folders[currentFolderId];
+            if (!confirm(`確定要解散「${folder.name}」嗎？\n（檔案不會被刪除，將全部回到主頁）`)) return;
+
+            folder.files.forEach(name => {
+                if (!meta.rootOrder.includes(name)) meta.rootOrder.unshift(name);
+            });
+            delete meta.folders[currentFolderId];
+            meta.rootOrder = meta.rootOrder.filter(id => id !== currentFolderId);
+            currentFolderId = null;
+            clearSelection();
+            scheduleSync();
+            render();
+            showToast('資料夾已解散', 'success');
+        }
+
+        function goRoot() {
+            currentFolderId = null;
+            clearSelection();
+            render();
+        }
+
+        // ================= 批量勾選 =================
+        function updateBulkActionBar() {
+            const bar = document.getElementById('bulkActionBar');
+            const count = document.getElementById('selectedCount');
+            if (selectedNames.size > 0 && !sortMode) {
+                bar.style.display = 'flex';
+                count.textContent = selectedNames.size;
+            } else {
+                bar.style.display = 'none';
+            }
+        }
+
+        function selectAll() {
+            document.querySelectorAll('.card').forEach(card => {
+                const name = card.dataset.filename;
+                if (!name) return;
+                selectedNames.add(name);
+                card.classList.add('selected');
+                const cb = card.querySelector('.card-checkbox');
+                if (cb) cb.checked = true;
+            });
+            updateBulkActionBar();
+        }
+
+        function clearSelection() {
+            selectedNames.clear();
+            document.querySelectorAll('.card.selected').forEach(card => card.classList.remove('selected'));
+            document.querySelectorAll('.card-checkbox').forEach(cb => cb.checked = false);
+            updateBulkActionBar();
+        }
+
+        // ================= 剪貼簿貼圖上傳 =================
+        function setupGlobalPaste() {
+            document.addEventListener('paste', (e) => {
+                const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+                if (tag === 'input' || tag === 'textarea') return;
+
+                const items = (e.clipboardData && e.clipboardData.items) || [];
+                const pastedFiles = [];
+                for (let i = 0; i < items.length; i++) {
+                    if (items[i].type && items[i].type.startsWith('image/')) {
+                        const blob = items[i].getAsFile();
+                        if (blob) {
+                            const ext = mimeToExt(blob.type);
+                            pastedFiles.push(new File([blob], `paste-${Date.now()}-${i}.${ext}`, { type: blob.type }));
+                        }
+                    }
+                }
+                if (pastedFiles.length > 0) {
+                    e.preventDefault();
+                    handleNativeFiles(pastedFiles);
+                }
+            });
+        }
+
+        async function pasteFromClipboard() {
+            if (!getToken()) {
+                showToast('請先點擊右上角 KEY 設定 Token', 'error');
+                return openTokenModal();
+            }
+            if (!navigator.clipboard || !navigator.clipboard.read) {
+                showToast('目前瀏覽器不支援按鈕讀取剪貼簿，請直接按 Ctrl+V 或點擊上方選擇檔案', 'error');
+                return;
+            }
+            try {
+                const clipItems = await navigator.clipboard.read();
+                const files = [];
+                for (let i = 0; i < clipItems.length; i++) {
+                    const imgType = clipItems[i].types.find(t => t.startsWith('image/'));
+                    if (imgType) {
+                        const blob = await clipItems[i].getType(imgType);
+                        const ext = mimeToExt(imgType);
+                        files.push(new File([blob], `paste-${Date.now()}-${i}.${ext}`, { type: imgType }));
+                    }
+                }
+                if (files.length === 0) return showToast('剪貼簿裡目前沒有圖片', 'info');
+                handleNativeFiles(files);
+            } catch (_) {
+                showToast('讀取剪貼簿被拒絕或無圖片，可改用 Ctrl+V 或點擊選擇檔案', 'error');
+            }
+        }
+
+        function mimeToExt(mime) {
+            if (mime.includes('png')) return 'png';
+            if (mime.includes('jpeg') || mime.includes('jpg')) return 'jpg';
+            if (mime.includes('webp')) return 'webp';
+            if (mime.includes('gif')) return 'gif';
+            if (mime.includes('bmp')) return 'bmp';
+            return 'png';
+        }
+
+        // ================= 手動壓縮與轉 WebP（僅處理靜態圖片） =================
+        async function maybeProcessImage(file, shouldCompress, shouldWebp) {
+            const ext = getExt(file.name);
+            if ((!shouldCompress && !shouldWebp) || !isImage(file.name) || NON_CONVERTIBLE_IMG_EXTS.includes(ext)) {
+                return { blob: file, name: file.name, note: '' };
+            }
+
+            const objectUrl = URL.createObjectURL(file);
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const el = new Image();
+                    el.onload = () => resolve(el);
+                    el.onerror = () => reject(new Error('圖片解碼失敗'));
+                    el.src = objectUrl;
+                });
+
+                let w = img.naturalWidth;
+                let h = img.naturalHeight;
+                const MAX_SIDE = 1920;
+                if (shouldCompress && (w > MAX_SIDE || h > MAX_SIDE)) {
+                    const ratio = Math.min(MAX_SIDE / w, MAX_SIDE / h);
+                    w = Math.round(w * ratio);
+                    h = Math.round(h * ratio);
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+
+                let targetMime = file.type || 'image/jpeg';
+                let targetExt = ext;
+                const quality = shouldCompress ? 0.8 : 0.92;
+
+                if (shouldWebp) {
+                    targetMime = 'image/webp';
+                    targetExt = 'webp';
+                } else if (ext === 'bmp' || ext === 'jpg' || ext === 'jpeg') {
+                    targetMime = 'image/jpeg';
+                    targetExt = 'jpg';
+                }
+
+                const outBlob = await new Promise(resolve => canvas.toBlob(resolve, targetMime, quality));
+                if (!outBlob) return { blob: file, name: file.name, note: '' };
+                if (shouldWebp && outBlob.type !== 'image/webp') return { blob: file, name: file.name, note: '' };
+                if (!shouldWebp && outBlob.size >= file.size && w === img.naturalWidth) {
+                    return { blob: file, name: file.name, note: '' };
+                }
+
+                const baseName = file.name.replace(/\.[^.]+$/, '');
+                const newName = `${baseName}.${targetExt}`;
+                const savedPct = Math.round((1 - outBlob.size / file.size) * 100);
+                return { blob: outBlob, name: newName, note: savedPct > 0 ? `省 ${savedPct}%` : '' };
+            } catch (_) {
+                return { blob: file, name: file.name, note: '' };
+            } finally {
+                URL.revokeObjectURL(objectUrl);
+            }
+        }
+
+        // ================= 上傳功能（序列佇列 + 進度條） =================
+        function setupUploadDropzone() {
+            const dropZone = document.getElementById('uploadArea');
+            dropZone.addEventListener('dragover', (e) => {
+                if (e.dataTransfer.types.includes('Files')) {
+                    e.preventDefault();
+                    dropZone.classList.add('dragover');
+                }
+            });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+            dropZone.addEventListener('drop', (e) => {
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    e.preventDefault();
+                    dropZone.classList.remove('dragover');
+                    handleNativeFiles(e.dataTransfer.files);
+                }
+            });
+        }
+
+        function readBlobAsBase64(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = () => reject(new Error('讀取檔案失敗'));
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        async function handleNativeFiles(fileList) {
+            const token = getToken();
+            if (!token) {
+                showToast('請先點擊右上角 KEY 設定 Token', 'error');
+                openTokenModal();
+                return;
+            }
+
+            const files = Array.from(fileList).filter(f => {
+                if (!isSupportedFile(f.name)) {
+                    showToast(`不支援的格式：${f.name}`, 'error');
+                    return false;
+                }
+                if (f.size > 95 * 1024 * 1024) {
+                    showToast(`超過 GitHub 單檔上限 (100MB)：${f.name}`, 'error');
+                    return false;
+                }
+                if (f.size > 25 * 1024 * 1024) {
+                    showToast(`檔案較大 (${formatFileSize(f.size)})，上傳需要較長時間，請勿關閉頁面`, 'info');
+                }
+                return true;
+            });
+            document.getElementById('fileInput').value = '';
+            if (files.length === 0) return;
+
+            const shouldCompress = document.getElementById('optCompress').checked;
+            const shouldWebp = document.getElementById('optWebp').checked;
+
+            const wrap = document.getElementById('progressWrap');
+            const label = document.getElementById('progressLabel');
+            const percent = document.getElementById('progressPercent');
+            const bar = document.getElementById('progressBar');
+            wrap.style.display = 'block';
+
+            let success = 0;
+            let fail = 0;
+            const uploadedNames = [];
+
+            for (let i = 0; i < files.length; i++) {
+                const origFile = files[i];
+                const pct = Math.round((i / files.length) * 100);
+                label.textContent = `處理中 (${i + 1}/${files.length}): ${origFile.name}`;
+                percent.textContent = `${pct}%`;
+                bar.style.width = `${pct}%`;
+
+                try {
+                    const processed = await maybeProcessImage(origFile, shouldCompress, shouldWebp);
+                    const safeName = processed.name.replace(/\s+/g, '-');
+                    const filename = `${Date.now()}-${safeName}`;
+
+                    label.textContent = `上傳中 (${i + 1}/${files.length}): ${processed.name}${processed.note ? ` (${processed.note})` : ''}`;
+                    const base64Content = await readBlobAsBase64(processed.blob);
+
+                    const res = await fetch(API_BASE_URL + encodeURIComponent(filename), {
+                        method: 'PUT',
+                        headers: {
+                            'Authorization': `token ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            message: `Upload ${filename}`,
+                            content: base64Content
+                        })
+                    });
+
+                    if (res.ok) {
+                        success++;
+                        uploadedNames.push(filename);
+                    } else {
+                        fail++;
+                        const err = await res.json().catch(() => ({}));
+                        showToast(`上傳失敗 (${origFile.name}): ${err.message || res.status}`, 'error');
+                    }
+                } catch (_) {
+                    fail++;
+                    showToast(`網路錯誤 (${origFile.name})`, 'error');
+                }
+            }
+
+            bar.style.width = '100%';
+            percent.textContent = '100%';
+            label.textContent = `完成：成功 ${success} 個${fail > 0 ? `，失敗 ${fail} 個` : ''}`;
+
+            if (uploadedNames.length > 0) {
+                if (currentFolderId && meta.folders[currentFolderId]) {
+                    meta.folders[currentFolderId].files.push(...uploadedNames);
+                } else {
+                    uploadedNames.forEach(n => meta.rootOrder.unshift(n));
+                }
+                scheduleSync();
+            }
+
+            setTimeout(() => { wrap.style.display = 'none'; bar.style.width = '0%'; }, 1800);
+            if (success > 0) showToast(`已成功上傳 ${success} 個檔案`, 'success');
+            await loadGallery();
+        }
+
+        // ================= 刪除功能 =================
+        async function deleteSingleFile(file) {
+            if (!confirm(`確定要永久刪除「${file.name}」嗎？此操作無法復原。`)) return;
+            const token = getToken();
+            showToast('正在刪除...', 'info');
+
+            try {
+                const res = await fetch(API_BASE_URL + encodeURIComponent(file.name), {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `token ${token}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ message: `Delete ${file.name}`, sha: file.sha })
+                });
+
+                if (res.ok) {
+                    removeFilesFromAllFolders([file.name]);
+                    meta.rootOrder = meta.rootOrder.filter(id => id !== file.name);
+                    delete meta.tags[file.name];
+                    selectedNames.delete(file.name);
+                    showToast('刪除成功', 'success');
+                    scheduleSync();
+                    await loadGallery();
+                } else {
+                    const err = await res.json().catch(() => ({}));
+                    showToast(`刪除失敗: ${err.message || res.status}`, 'error');
+                }
+            } catch (_) {
+                showToast('網路錯誤，刪除失敗', 'error');
+            }
+        }
+
+        async function bulkDeleteFiles() {
+            if (selectedNames.size === 0) return;
+            const list = Array.from(selectedNames).map(name => fileMap.get(name)).filter(Boolean);
+            if (!confirm(`確定要永久刪除選中的 ${list.length} 個檔案嗎？此操作無法復原。`)) return;
+
+            const token = getToken();
+            showToast(`正在批量刪除 ${list.length} 個檔案...`, 'info');
+            let success = 0, fail = 0;
+            const deletedNames = [];
+
+            for (const file of list) {
+                try {
+                    const res = await fetch(API_BASE_URL + encodeURIComponent(file.name), {
+                        method: 'DELETE',
+                        headers: {
+                            'Authorization': `token ${token}`,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ message: `Bulk delete ${file.name}`, sha: file.sha })
+                    });
+                    if (res.ok) { success++; deletedNames.push(file.name); }
+                    else fail++;
+                } catch (_) {
+                    fail++;
+                }
+            }
+
+            if (deletedNames.length > 0) {
+                removeFilesFromAllFolders(deletedNames);
+                const delSet = new Set(deletedNames);
+                meta.rootOrder = meta.rootOrder.filter(id => !delSet.has(id));
+                deletedNames.forEach(n => delete meta.tags[n]);
+                scheduleSync();
+            }
+
+            clearSelection();
+            await loadGallery();
+            if (fail === 0) showToast(`已成功刪除 ${success} 個檔案`, 'success');
+            else showToast(`刪除完成：成功 ${success}，失敗 ${fail}`, 'error');
+        }
+
+        // ================= 燈箱預覽與輔助工具 =================
+        function openLightbox(file) {
+            const url = getPagesUrl(file.name);
+            const img = document.getElementById('lightboxImg');
+            img.src = url;
+            img.onerror = () => {
+                if (file.download_url && img.src !== file.download_url) img.src = file.download_url;
+            };
+            document.getElementById('lightboxName').textContent = file.name;
+            document.getElementById('lightboxCopyBtn').onclick = () => copyText(url);
+            document.getElementById('lightboxOpenBtn').onclick = () => window.open(url, '_blank');
+            document.getElementById('lightbox').style.display = 'flex';
+        }
+
+        function closeLightbox(e) {
+            if (e && e.target !== document.getElementById('lightbox')) return;
+            document.getElementById('lightbox').style.display = 'none';
+            document.getElementById('lightboxImg').src = '';
+        }
+
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        function copyText(text, successMsg = '外鏈已複製到剪貼簿') {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast(successMsg, 'success'))
+                    .catch(() => fallbackCopy(text, successMsg));
+            } else {
+                fallbackCopy(text, successMsg);
+            }
+        }
+
+        function fallbackCopy(text, successMsg) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg, 'success');
+            } catch (_) {
+                showToast('複製失敗，請手動長按選取', 'error');
+            }
+            ta.remove();
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s';
+                setTimeout(() => toast.remove(), 260);
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
