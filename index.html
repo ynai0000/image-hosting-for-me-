@@ -1382,6 +1382,85 @@
             }
             .bulk-btn { padding: 5px 7px; font-size: 11px; }
         }
+        /* === 多倉庫顯示開關列 === */
+        #repoFilterSelect { display: none !important; }
+        .repo-switch-bar {
+            background: var(--paper);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-hard);
+            padding: 9px 14px;
+            margin-bottom: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .repo-switch-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .repo-switch-label {
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--ink-soft);
+            letter-spacing: 0.06em;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .repo-switch-quick { display: flex; align-items: center; gap: 6px; }
+        .repo-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+        .repo-chip-group {
+            display: inline-flex;
+            align-items: stretch;
+            border: 1px solid var(--border-soft);
+            background: #fff;
+            border-radius: 2px;
+            overflow: hidden;
+            transition: all 0.15s;
+        }
+        .repo-chip-group.active {
+            border-color: var(--ink);
+            box-shadow: 2px 2px 0 var(--cyan);
+        }
+        .repo-chip-toggle {
+            border: none;
+            border-radius: 0;
+            padding: 5px 10px;
+            font-size: 12px;
+            background: transparent;
+            color: var(--ink-muted);
+            gap: 6px;
+        }
+        .repo-chip-group.active .repo-chip-toggle { background: var(--ink); color: #f3fbff; }
+        .repo-chip-group.active .repo-chip-toggle:hover { background: #233c61; }
+        .repo-chip-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 1px;
+            border: 1px solid var(--ink-muted);
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .repo-chip-group.active .repo-chip-dot { background: var(--cyan); border-color: var(--cyan); }
+        .repo-chip-count { font-family: var(--mono); font-size: 10px; opacity: 0.8; }
+        .repo-chip-solo {
+            border: none;
+            border-left: 1px solid var(--border-soft);
+            border-radius: 0;
+            padding: 4px 7px;
+            font-size: 10px;
+            background: rgba(213, 239, 246, 0.45);
+            color: var(--ink-soft);
+        }
+        .repo-chip-solo:hover { background: var(--cyan); color: var(--ink); }
+        @media (max-width: 768px) {
+            .repo-switch-bar { padding: 8px 10px; }
+            .repo-chip-toggle { padding: 5px 8px; font-size: 11px; }
+        }
     </style>
 </head>
 <body>
@@ -1448,6 +1527,11 @@
                         <span>轉為 WebP</span>
                         <span class="opt-hint">.webp</span>
                     </label>
+             <label class="opt-toggle" title="勾選後，上傳 .txt / .md 文字檔時會詢問密碼並以 AES-256 加密存入 locked/，由 read.html 憑密碼閱讀">
+                        <input type="checkbox" id="optEncryptDoc">
+                        <span>加密文字檔</span>
+                        <span class="opt-hint">AES</span>
+                    </label>
                 </div>
                 <button class="btn-cyan paste-btn-mobile" onclick="pasteFromClipboard()">📋 貼上剪貼簿圖片</button>
             </div>
@@ -1480,7 +1564,20 @@
                 </div>
             </div>
         </div>
-
+<!-- 多倉庫顯示開關列（可單獨或複選顯示特定倉庫） -->
+        <div class="repo-switch-bar" id="repoSwitchBar">
+            <div class="repo-switch-head">
+                <span class="repo-switch-label">
+                    <span class="diamond">◆</span>
+                    <span>REPOS // 倉庫顯示開關（可多選）</span>
+                </span>
+                <div class="repo-switch-quick">
+                    <button class="btn-xs" onclick="showAllRepos()">全顯</button>
+                    <button class="btn-cyan btn-xs" onclick="window.open('./read.html', '_blank')">🔒 加密閱讀頁</button>
+                </div>
+            </div>
+            <div class="repo-chips" id="repoChipsContainer"></div>
+        </div>
         <!-- 篩選與控制工具條 -->
         <div class="toolbar">
             <div class="toolbar-left">
@@ -3921,6 +4018,444 @@
                 setTimeout(() => toast.remove(), 260);
             }, 2600);
         }
+    </script>
+<script>
+        // ================= 擴充模組：多倉庫顯示開關 + 文字檔自選 AES 加密 =================
+        const LOCKED_DIR = 'locked';
+        const CRYPTO_SALT_STR = 'ARCHIVE_LOCKED_DOC_V1::' + GITHUB_USER;
+        const PBKDF2_ITERATIONS = 150000;
+        const ENCRYPTABLE_TEXT_EXTS = ['txt', 'md'];
+
+        const visibleRepos = new Set();
+        const knownRepos = new Set();
+
+        function bytesToBase64(bytes) {
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return btoa(bin);
+        }
+
+        async function deriveDocCredentials(password) {
+            const enc = new TextEncoder();
+            const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+            const bits = await crypto.subtle.deriveBits(
+                { name: 'PBKDF2', salt: enc.encode(CRYPTO_SALT_STR), iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+                keyMaterial,
+                512
+            );
+            const idHashBuf = await crypto.subtle.digest('SHA-256', bits.slice(0, 32));
+            const docId = Array.from(new Uint8Array(idHashBuf)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24);
+            const aesKey = await crypto.subtle.importKey('raw', bits.slice(32, 64), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+            return { docId, aesKey };
+        }
+
+        async function encryptLockedPayload(payloadObj, aesKey) {
+            const iv = crypto.getRandomValues(new Uint8Array(12));
+            const plainBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+            const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, plainBytes);
+            return JSON.stringify({ v: 1, iv: bytesToBase64(iv), ct: bytesToBase64(new Uint8Array(cipherBuf)) });
+        }
+
+        function renderRepoSwitchChips() {
+            const container = document.getElementById('repoChipsContainer');
+            if (!container) return;
+            container.innerHTML = '';
+            const showSolo = meta.repos.length > 1;
+
+            meta.repos.forEach(rid => {
+                const info = parseRepoId(rid);
+                const stat = repoStats.get(rid);
+                const isOn = visibleRepos.has(rid);
+
+                const group = document.createElement('div');
+                group.className = 'repo-chip-group' + (isOn ? ' active' : '');
+
+                const toggleBtn = document.createElement('button');
+                toggleBtn.className = 'repo-chip-toggle';
+                toggleBtn.title = isOn ? `點擊隱藏「${info.label}」` : `點擊顯示「${info.label}」`;
+
+                const dot = document.createElement('span');
+                dot.className = 'repo-chip-dot';
+                const nameSpan = document.createElement('span');
+                nameSpan.textContent = info.label;
+                const countSpan = document.createElement('span');
+                countSpan.className = 'repo-chip-count';
+                countSpan.textContent = stat && stat.ok ? `(${stat.fileCount})` : '';
+
+                toggleBtn.append(dot, nameSpan, countSpan);
+                toggleBtn.onclick = () => toggleRepoVisibility(rid);
+                group.appendChild(toggleBtn);
+
+                if (showSolo) {
+                    const soloBtn = document.createElement('button');
+                    soloBtn.className = 'repo-chip-solo';
+                    soloBtn.textContent = '單獨';
+                    soloBtn.title = `只顯示「${info.label}」`;
+                    soloBtn.onclick = (e) => { e.stopPropagation(); soloRepo(rid); };
+                    group.appendChild(soloBtn);
+                }
+                container.appendChild(group);
+            });
+        }
+
+        window.toggleRepoVisibility = function(repoId) {
+            if (visibleRepos.has(repoId)) visibleRepos.delete(repoId);
+            else visibleRepos.add(repoId);
+            clearSelection();
+            renderRepoSwitchChips();
+            render();
+        };
+
+        window.soloRepo = function(repoId) {
+            visibleRepos.clear();
+            visibleRepos.add(repoId);
+            clearSelection();
+            renderRepoSwitchChips();
+            render();
+        };
+
+        window.showAllRepos = function() {
+            visibleRepos.clear();
+            meta.repos.forEach(r => visibleRepos.add(r));
+            clearSelection();
+            renderRepoSwitchChips();
+            render();
+        };
+
+        // 接管原本的倉庫選單更新，自動同步多選開關
+        const _origUpdateRepoSelectors = updateRepoSelectorsAndHeader;
+        window.updateRepoSelectorsAndHeader = function() {
+            _origUpdateRepoSelectors();
+            // 新增的倉庫自動開啟顯示；已解綁的自動移除
+            meta.repos.forEach(r => {
+                if (!knownRepos.has(r)) {
+                    knownRepos.add(r);
+                    visibleRepos.add(r);
+                }
+            });
+            Array.from(knownRepos).forEach(r => {
+                if (!meta.repos.includes(r)) {
+                    knownRepos.delete(r);
+                    visibleRepos.delete(r);
+                }
+            });
+            if (visibleRepos.size === 0 && knownRepos.size === meta.repos.length && !document.body.dataset.userToggled) {
+                meta.repos.forEach(r => visibleRepos.add(r));
+            }
+            renderRepoSwitchChips();
+        };
+
+        const _origToggleVis = window.toggleRepoVisibility;
+        window.toggleRepoVisibility = function(repoId) {
+            document.body.dataset.userToggled = '1';
+            _origToggleVis(repoId);
+        };
+
+        // 覆寫標籤統計：只統計目前開啟的倉庫
+        window.getAllTagsWithCounts = function() {
+            const counts = new Map();
+            for (const key in meta.tags) {
+                const f = fileMap.get(key);
+                if (!f || !visibleRepos.has(f.repoId)) continue;
+                (meta.tags[key] || []).forEach(t => counts.set(t, (counts.get(t) || 0) + 1));
+            }
+            return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+        };
+
+        // 覆寫篩選判斷：改用 visibleRepos 多選集合
+        window.matchesFilterAndSearch = function(file, keyword) {
+            if (!visibleRepos.has(file.repoId)) return false;
+            const cat = getFileCategory(file.name);
+            if (currentFilter !== 'all' && cat !== currentFilter) return false;
+
+            const fileTags = meta.tags[file.key] || [];
+            if (activeTagFilter && !fileTags.includes(activeTagFilter)) return false;
+
+            if (keyword) {
+                const cleanKw = keyword.startsWith('#') ? keyword.slice(1) : keyword;
+                const matchName = file.name.toLowerCase().includes(cleanKw);
+                const matchTag = fileTags.some(t => t.toLowerCase().includes(cleanKw));
+                const matchRepo = file.repoLabel.toLowerCase().includes(cleanKw);
+                if (!matchName && !matchTag && !matchRepo) return false;
+            }
+            return true;
+        };
+
+        // 覆寫排序模式切換：進入排序時自動恢復全顯
+        const _origToggleSort = toggleSortMode;
+        window.toggleSortMode = function() {
+            _origToggleSort();
+            if (sortMode) {
+                meta.repos.forEach(r => visibleRepos.add(r));
+                renderRepoSwitchChips();
+            }
+        };
+
+        // 覆寫資料夾卡片：僅顯示並計算目前開啟倉庫內的檔案
+        window.createFolderCard = function(fid, folderData, index, total) {
+            const card = document.createElement('div');
+            card.className = 'folder-card';
+            setupDesktopDrag(card, fid, 'folder');
+
+            card.addEventListener('click', () => {
+                if (sortMode) return;
+                clearSelection();
+                currentFolderId = fid;
+                render();
+            });
+
+            const top = document.createElement('div');
+            top.className = 'folder-top';
+            const title = document.createElement('div');
+            title.className = 'folder-header';
+            title.title = folderData.name;
+            title.textContent = folderData.name;
+            const editBtn = document.createElement('button');
+            editBtn.className = 'folder-edit-btn';
+            editBtn.textContent = '改名';
+            editBtn.addEventListener('click', (e) => { e.stopPropagation(); openRenameModal(fid); });
+            top.append(title, editBtn);
+
+            const preview = document.createElement('div');
+            preview.className = 'folder-preview';
+            const validFiles = folderData.files.map(k => fileMap.get(k)).filter(f => f && visibleRepos.has(f.repoId));
+            for (let i = 0; i < 4; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'folder-preview-cell';
+                if (i < validFiles.length) {
+                    const f = validFiles[i];
+                    const cat = getFileCategory(f.name);
+                    if (cat === 'image') {
+                        const img = document.createElement('img');
+                        img.loading = 'lazy';
+                        img.src = f.pagesUrl;
+                        img.onerror = () => { if (f.download_url && img.src !== f.download_url) img.src = f.download_url; };
+                        cell.appendChild(img);
+                    } else if (cat === 'audio') cell.textContent = '♪';
+                    else if (cat === 'font') cell.textContent = 'Aa';
+                    else cell.textContent = getExt(f.name).toUpperCase().slice(0, 4);
+                }
+                preview.appendChild(cell);
+            }
+
+            const metaRow = document.createElement('div');
+            metaRow.className = 'folder-meta';
+            metaRow.innerHTML = `<span>FOLDER</span><span>${validFiles.length} ITEMS</span>`;
+
+            const sortCtrl = document.createElement('div');
+            sortCtrl.className = 'folder-sort-controls';
+            sortCtrl.append(
+                makeSortBtn('◀', index === 0, () => moveItemByStep(fid, -1)),
+                makeSortBtn('⤒ 置頂', index === 0, () => moveItemToTop(fid)),
+                makeSortBtn('▶', index === total - 1, () => moveItemByStep(fid, 1))
+            );
+
+            card.append(top, preview, metaRow, sortCtrl);
+            return card;
+        };
+
+        // 覆寫渲染：套用多倉庫開關邏輯
+        window.render = function() {
+            renderTagFilterBar();
+            const grid = document.getElementById('galleryGrid');
+            const navPath = document.getElementById('navPath');
+            const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+            grid.innerHTML = '';
+
+            if (visibleRepos.size === 0) {
+                navPath.style.display = 'none';
+                grid.innerHTML = '<div class="empty-state">目前已關閉所有倉庫的顯示開關。<br>請點上方 <strong>REPOS // 倉庫顯示開關</strong> 勾選想看的倉庫，或按「全顯」。</div>';
+                updateBulkActionBar();
+                return;
+            }
+
+            const isRepoFiltered = visibleRepos.size < meta.repos.length;
+            document.getElementById('bulkRemoveBtn').style.display = currentFolderId ? 'inline-flex' : 'none';
+
+            if (currentFolderId && meta.folders[currentFolderId]) {
+                navPath.style.display = 'flex';
+                document.getElementById('currentFolderName').textContent = meta.folders[currentFolderId].name;
+                const filesInFolder = meta.folders[currentFolderId].files
+                    .map(key => fileMap.get(key))
+                    .filter(f => f && matchesFilterAndSearch(f, keyword));
+                if (filesInFolder.length === 0) {
+                    grid.innerHTML = '<div class="empty-state">此資料夾在目前開啟的倉庫與篩選條件下沒有檔案。</div>';
+                    return;
+                }
+                filesInFolder.forEach((file, idx) => grid.appendChild(createFileCard(file, idx, filesInFolder.length)));
+            } else {
+                navPath.style.display = 'none';
+                currentFolderId = null;
+                let rootItems = getSortedRootItems();
+                const isFiltering = keyword || currentFilter !== 'all' || activeTagFilter || isRepoFiltered;
+                if (isFiltering) {
+                    rootItems = rootItems.filter(item => {
+                        if (item.type === 'folder') {
+                            const hasMatch = item.data.files.some(key => {
+                                const f = fileMap.get(key);
+                                return f && matchesFilterAndSearch(f, keyword);
+                            });
+                            if (activeTagFilter || currentFilter !== 'all' || isRepoFiltered) return hasMatch;
+                            if (!keyword) return true;
+                            return item.data.name.toLowerCase().includes(keyword) || hasMatch;
+                        }
+                        return matchesFilterAndSearch(item.data, keyword);
+                    });
+                }
+                if (rootItems.length === 0) {
+                    grid.innerHTML = '<div class="empty-state">目前沒有符合條件的檔案，點擊上方區塊即可上傳。</div>';
+                    return;
+                }
+                rootItems.forEach((item, idx) => {
+                    if (item.type === 'folder') grid.appendChild(createFolderCard(item.id, item.data, idx, rootItems.length));
+                    else grid.appendChild(createFileCard(item.data, idx, rootItems.length));
+                });
+            }
+            updateBulkActionBar();
+        };
+
+        // 顯示加密上傳完成提示彈窗（含 read.html 連結）
+        function showEncryptedSuccessNotice(items) {
+            const readUrl = `${PRIMARY_REPO_INFO.pagesBase}/read.html`;
+            const old = document.getElementById('encResultModal');
+            if (old) old.remove();
+
+            const overlay = document.createElement('div');
+            overlay.id = 'encResultModal';
+            overlay.className = 'modal-overlay';
+            overlay.style.display = 'flex';
+            overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+
+            const rows = items.map(it => `<div style="padding:6px 8px;border-bottom:1px dashed var(--border-soft);font-size:12px;"><strong>${escapeHtml(it.name)}</strong><br><span style="font-family:var(--mono);color:var(--ink-soft);">密鑰：${escapeHtml(it.pwd)}</span></div>`).join('');
+
+            overlay.innerHTML = `
+                <div class="modal">
+                    <div class="modal-head">
+                        <h3>LOCKED // 文字加密上傳完成</h3>
+                        <button class="modal-close" onclick="document.getElementById('encResultModal').remove()">✕</button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="modal-desc">已以 AES-256 加密存入主倉庫 <code>locked/</code> 目錄（不會以明文顯示在圖床清單）。請等約 1 分鐘部署完成後，將閱讀頁連結與對應密碼分享給對方：</p>
+                        <div style="border:1px solid var(--border-soft);background:#fff;margin-bottom:12px;max-height:160px;overflow:auto;">${rows}</div>
+                        <input type="text" class="modal-input" value="${readUrl}" readonly>
+                        <div class="modal-footer">
+                            <button class="btn-cyan" onclick="copyText('${readUrl}', '已複製加密閱讀頁連結')">複製閱讀頁連結</button>
+                            <button class="btn-navy" onclick="window.open('${readUrl}', '_blank')">打開閱讀頁</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+        }
+
+        // 覆寫上傳流程：勾選「加密文字檔」時，針對 .txt / .md 自動詢問密碼並加密上傳至 locked/
+        const _origHandleNativeFiles = handleNativeFiles;
+        window.handleNativeFiles = async function(fileList) {
+            const encryptChecked = document.getElementById('optEncryptDoc') && document.getElementById('optEncryptDoc').checked;
+            if (!encryptChecked) return _origHandleNativeFiles(fileList);
+
+            const token = getToken();
+            if (!token) {
+                showToast('請先點擊右上角 KEY 設定 Token', 'error');
+                return openTokenModal();
+            }
+
+            const allPicked = Array.from(fileList);
+            document.getElementById('fileInput').value = '';
+            const textToEncrypt = [];
+            const normalFiles = [];
+
+            allPicked.forEach(f => {
+                if (ENCRYPTABLE_TEXT_EXTS.includes(getExt(f.name))) textToEncrypt.push(f);
+                else normalFiles.push(f);
+            });
+
+            if (textToEncrypt.length > 0) {
+                if (!window.crypto || !window.crypto.subtle) {
+                    showToast('瀏覽器加密功能需在 HTTPS 網址（GitHub Pages）下執行', 'error');
+                    return;
+                }
+
+                const wrap = document.getElementById('progressWrap');
+                const label = document.getElementById('progressLabel');
+                const percent = document.getElementById('progressPercent');
+                const bar = document.getElementById('progressBar');
+                wrap.style.display = 'block';
+
+                const encryptedOk = [];
+                for (let i = 0; i < textToEncrypt.length; i++) {
+                    const file = textToEncrypt[i];
+                    const pwd = prompt(`🔐 請為「${file.name}」設定閱讀密碼：\n（訪客在 read.html 輸入此密碼即可解密閱讀；按取消或留空將略過此檔，絕不明文上傳）`);
+                    if (pwd === null || !pwd.trim()) {
+                        showToast(`已略過「${file.name}」（未設定密碼）`, 'info');
+                        continue;
+                    }
+                    const cleanPwd = pwd.trim();
+                    const pct = Math.round((i / textToEncrypt.length) * 100);
+                    label.textContent = `加密中 (${i + 1}/${textToEncrypt.length}): ${file.name}`;
+                    percent.textContent = `${pct}%`;
+                    bar.style.width = `${pct}%`;
+
+                    try {
+                        const plainText = await file.text();
+                        const { docId, aesKey } = await deriveDocCredentials(cleanPwd);
+                        const apiPath = `${PRIMARY_REPO_INFO.apiContents}${LOCKED_DIR}/${docId}.json`;
+
+                        // 檢查此密碼是否已有對應文檔，避免誤覆蓋
+                        let existingSha = null;
+                        const checkRes = await fetch(apiPath, { headers: { 'Authorization': `token ${token}` }, cache: 'no-store' });
+                        if (checkRes.ok) {
+                            const existData = await checkRes.json();
+                            if (!confirm(`密碼「${cleanPwd}」已對應一篇既有加密文檔，要覆蓋更新原本的內容嗎？`)) {
+                                showToast(`已保留原檔，略過「${file.name}」`, 'info');
+                                continue;
+                            }
+                            existingSha = existData.sha;
+                        }
+
+                        const encryptedJson = await encryptLockedPayload({
+                            title: file.name.replace(/\.(txt|md)$/i, ''),
+                            filename: file.name,
+                            content: plainText,
+                            updatedAt: Date.now()
+                        }, aesKey);
+
+                        label.textContent = `上傳密文 (${i + 1}/${textToEncrypt.length}): ${file.name}`;
+                        const payload = {
+                            message: `Encrypted doc ${docId}`,
+                            content: utf8ToBase64(encryptedJson)
+                        };
+                        if (existingSha) payload.sha = existingSha;
+
+                        const putRes = await fetch(apiPath, {
+                            method: 'PUT',
+                            headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (putRes.ok) {
+                            encryptedOk.push({ name: file.name, pwd: cleanPwd });
+                        } else {
+                            const err = await putRes.json().catch(() => ({}));
+                            showToast(`加密上傳失敗 (${file.name}): ${err.message || putRes.status}`, 'error');
+                        }
+                    } catch (err) {
+                        showToast(`處理失敗 (${file.name}): ${err.message || '未知錯誤'}`, 'error');
+                    }
+                }
+
+                bar.style.width = '100%';
+                percent.textContent = '100%';
+                setTimeout(() => { wrap.style.display = 'none'; bar.style.width = '0%'; }, 1000);
+
+                if (encryptedOk.length > 0) showEncryptedSuccessNotice(encryptedOk);
+            }
+
+            // 同批選擇的圖片／音頻等非文字檔照原本流程上傳
+            if (normalFiles.length > 0) {
+                await _origHandleNativeFiles(normalFiles);
+            }
+        };
     </script>
 </body>
 </html>
